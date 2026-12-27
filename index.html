@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Bóng Trễ</title>
+<meta name="claude:search" content="Bóng Trễ is a 2.5D side-scrolling horror puzzle game in Vietnamese. You carry an oil lamp through a dark apartment block while your own shadow follows a few seconds behind you. It has 13 levels, diary pages to collect, three endings, touch and keyboard controls.">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:#000;touch-action:none;font-family:'Times New Roman',serif;color:#d8cfc0}
+  #c{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
+  #ov{position:fixed;inset:0;display:none;overflow-y:auto;touch-action:pan-y;background:radial-gradient(ellipse at 50% 40%,rgba(30,8,6,.82),rgba(0,0,0,.96));
+      padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+  #box{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+  h1{font-size:clamp(34px,9vmin,68px);letter-spacing:.14em;color:#e8dcc8;text-shadow:0 0 18px #a11,3px 0 0 rgba(180,0,0,.45)}
+  h2{font-size:clamp(22px,6vmin,36px);color:#c8453a;letter-spacing:.06em}
+  p{font-size:clamp(15px,3.6vmin,19px);line-height:1.45;max-width:620px}
+  .dim{color:#8d8474;font-size:14px}
+  button{font:inherit;color:#e8dcc8;background:#1a0f0c;border:1px solid #6a3a2c;border-radius:6px;padding:10px 24px;font-size:18px;cursor:pointer;touch-action:manipulation}
+  button:hover{background:#2c1510;border-color:#c8453a}
+  button:disabled{opacity:.3;cursor:default}
+  h3{font-size:15px;color:#e8b44a;letter-spacing:.18em;margin-top:4px}
+  .cards{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:760px}
+  .card{flex:1 1 260px;max-width:370px;text-align:left;background:rgba(40,22,14,.75);border:1px solid #6a4a2c;border-radius:8px;padding:8px 12px}
+  .card b{display:block;color:#f0d9a8;font-size:17px;margin-bottom:2px}
+  .card canvas{display:block;width:100%;height:auto;border-radius:6px;margin:4px 0 6px}
+  .card span{font-size:15px;line-height:1.35}
+  .rules{max-width:640px;text-align:left;border:1px solid #7a1c14;background:rgba(60,8,4,.45);border-radius:8px;padding:8px 14px}
+  .rules h3{text-align:center;color:#ff6a55;margin:0 0 4px}
+  .rules li{margin-left:18px;font-size:15px;line-height:1.4;margin-bottom:3px}
+  .rules em{color:#ff6a55;font-style:normal;font-weight:bold}
+  h1{animation:flick 5s infinite}
+  @keyframes flick{0%,91%,95%,100%{opacity:1;transform:none}92%{opacity:.25;transform:translateX(3px) skewX(-6deg)}94%{opacity:.7;transform:translateX(-3px)}}
+  #grid{display:grid;grid-template-columns:repeat(4,minmax(0,72px));gap:8px;justify-content:center;width:100%}
+  #grid button{padding:8px 0;min-width:0}
+  #grid small{font-size:13px;color:#e8b44a}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .tb{position:fixed;display:none;align-items:center;justify-content:center;border-radius:50%;background:rgba(20,12,10,.45);border:2px solid rgba(216,207,192,.35);font-size:24px;padding:0;touch-action:none}
+  .tb.on{background:rgba(160,60,40,.55)}
+  .tb.ready{border-color:#ffd27a;box-shadow:0 0 16px #c98a2a}
+  #bl,#br{width:76px;height:76px;bottom:calc(18px + env(safe-area-inset-bottom))}
+  #bl{left:calc(16px + env(safe-area-inset-left))} #br{left:calc(108px + env(safe-area-inset-left))}
+  #bf{width:84px;height:84px;font-size:17px;right:calc(16px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom))}
+  #be{width:68px;height:68px;font-size:17px;right:calc(114px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom))}
+  #bp{width:44px;height:44px;font-size:18px;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));display:none}
+  @media (max-width:370px){ #bl,#br{width:64px;height:64px} #br{left:86px} #bl{left:12px} #bf{width:68px;height:68px;right:12px} #be{width:58px;height:58px;right:88px} }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<button class="tb" id="bl" aria-label="Đi trái">◀</button>
+<button class="tb" id="br" aria-label="Đi phải">▶</button>
+<button class="tb" id="be" aria-label="Tương tác">Lấy</button>
+<button class="tb" id="bf" aria-label="Tắt bật đèn">Đèn</button>
+<button class="tb" id="bp" aria-label="Tạm dừng">❚❚</button>
+<div id="ov"><div id="box"></div></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const cv = $("c"), g = cv.getContext("2d");
+const dark = document.createElement("canvas"), dg = dark.getContext("2d");
+const FPS = 60, RELIGHT = 2 * FPS, SPEED = 200, H = 540, GROUND = 420;
+let VW = 960, scale = 1, oy = 0;
+
+/* ================= 12 MÀN ================= */
+const LV = [
+ { name:"Cổng khu B4", theme:"hall", width:1600, start:200, delay:4, exit:1450,
+   story:"Đêm cúp điện. Bạn về khu tập thể cũ, nơi gia đình từng sống, để tìm lại mấy tấm ảnh.",
+   hint:"Đi sang phải tới cầu thang rồi bấm Lấy / phím E.", scares:[[700,"knock"],[1100,"runner"]] },
+ { name:"Tầng 2 — Hành lang", theme:"hall", width:1700, start:260, delay:4, key:1560, exit:130,
+   story:"Bóng của bạn không đi cùng bạn nữa. Nó đi sau bạn đúng bốn giây. Đừng để nó chạm vào.",
+   hint:"Lấy chìa rồi quay lại. Tắt đèn thì bóng không chạm được bạn.", scares:[[1000,"knock"],[1450,"hand"]] },
+ { name:"Tầng 3 — Phòng bơm", theme:"pipe", width:1500, start:180, delay:4, plates:[[420,920]], exit:1360,
+   story:"Cổng sắt chỉ mở khi có ai đứng trên viên gạch lún. Bạn chỉ có một mình. Gần như vậy.",
+   hint:"Đứng lên gạch một lúc, chạy tới cổng, chờ bóng giẫm lên gạch.", scares:[[1100,"runner"]] },
+ { name:"Sân phơi", theme:"yard", width:1800, start:260, delay:3, items:[650,1150,1650], itemName:"cúc áo", exit:130,
+   story:"Áo trắng vẫn phơi trên dây. Không ai thu vào từ mười năm nay. Ở đây bóng chỉ chậm ba giây.",
+   hint:"Nhặt đủ 3 cúc áo rồi quay ra.", scares:[[900,"runner"],[1400,"face"]] },
+ { name:"Tầng 5 — Nhà cũ", theme:"altar", width:2000, start:260, delay:4, items:[700,1200,1800], itemName:"ảnh", exit:130, creature:true,
+   story:"Nhà mình đây. Có người vẫn thắp nhang. Và có thứ chỉ bước tới khi đèn tắt.",
+   hint:"Lấy 3 tấm ảnh. Đừng tắt đèn lâu.", scares:[[1000,"knock"],[1600,"hand"]] },
+ { name:"Tầng hầm ngập", theme:"water", width:1900, start:260, delay:4, key:1750, exit:130, slow:.65,
+   story:"Nước ngập tới gối, đen như mực. Bạn đi chậm lại. Cái bóng thì chờ đúng nhịp của bạn.",
+   hint:"Nước làm bạn đi chậm. Canh lúc tắt đèn cho kỹ.", scares:[[800,"hand"],[1500,"face"]] },
+ { name:"Hành lang có mắt", theme:"hall", width:1900, start:220, delay:4, key:1500, exit:1750, watch:true,
+   story:"Bà Sáu ở phòng 407 vẫn ngó ra cửa. Bà mất lâu rồi.",
+   hint:"Khi có tiếng gõ, mắt sắp mở: đứng yên, hoặc tắt đèn.", scares:[[1100,"runner"]] },
+ { name:"Giếng trời", theme:"roof", width:1900, start:260, delay:3, shadows2:6, key:1750, exit:130,
+   story:"Dưới ánh chớp, bạn thấy có HAI cái bóng.",
+   hint:"Bóng thứ nhất chậm 3 giây, bóng thứ hai chậm 6 giây.", scares:[[1200,"face"]] },
+ { name:"Cầu dao", theme:"pipe", width:2200, start:180, delay:4, plates:[[420,920],[1200,1700]], exit:2060,
+   story:"Hai cổng sắt. Hai viên gạch. Một cái bóng rất biết nghe lời.",
+   hint:"Làm hai lần. Đừng vội.", scares:[[1000,"knock"],[1900,"hand"]] },
+ { name:"Gió lùa", theme:"yard", width:1900, start:260, delay:4, items:[700,1200,1750], itemName:"nén nhang", exit:130, creature:true, gust:9,
+   story:"Gió thổi qua ô cửa vỡ. Đèn sẽ tắt, dù bạn không muốn.",
+   hint:"Đèn chập chờn là sắp bị gió thổi tắt.", scares:[[900,"face"],[1500,"runner"]] },
+ { name:"Phòng thờ", theme:"altar", width:2000, start:260, delay:3.5, items:[650,1250,1820], itemName:"bài vị", exit:130, creature:true, watch:true,
+   story:"Cả khu đang nhìn bạn. Trên bàn thờ có ảnh của bạn.",
+   hint:"Mắt mở thì tắt đèn. Nhưng trong tối, có thứ đang bước tới.", scares:[[800,"knock"],[1500,"face"]] },
+ { name:"Sân thượng — CHẠY", theme:"roof", width:2500, start:320, delay:4, plates:[[640,1140]], exit:2350, rush:62,
+   story:"Cái Tối đang dâng lên từ cầu thang. Cửa xuống phòng 407 ở cuối sân thượng. CHẠY.",
+   hint:"Đừng để màn đen đuổi kịp. Qua cổng nhờ cái bóng.", scares:[[1500,"face"],[2000,"runner"]] },
+ { name:"Phòng 407", theme:"altar", width:2200, start:260, delay:4, shadows2:7, items:[700,1300,1950], itemName:"nến", exit:130, watch:true,
+   story:"Nhà cuối hành lang. Ba ngọn nến cho ba người. Ở đây mọi thứ đều chờ bạn.",
+   hint:"Gom 3 cây nến rồi ra cửa. Để đèn sáng hay thổi đi khi bước ra, tuỳ bạn.", scares:[[600,"phone"],[1100,"eyes"],[1650,"drop"],[1850,"face"]] }
+];
+// cảnh hù thêm cho các màn trước
+[[0,[1300,"phone"]],[2,[700,"drop"]],[4,[1450,"eyes"]],[5,[1100,"drop"]],[6,[600,"phone"]],[7,[700,"eyes"]],[8,[1500,"drop"]],[10,[1100,"eyes"]]]
+  .forEach(([i, s]) => LV[i].scares.push(s));
+
+/* ================= NHẬT KÝ CỦA MẸ: mỗi màn một trang ================= */
+const PAGES = [
+ [900,"Điện lại cúp. Con bé thích chơi bóng trên tường. Nó bảo hôm nay cái bóng chậm hơn nó."],
+ [1630,"Tôi giơ tay. Một lúc sau cái bóng trên tường mới giơ theo. Tôi đếm được bốn."],
+ [1230,"Anh xuống phòng bơm xem cầu dao. Tôi nghe hai người cùng bước xuống cầu thang."],
+ [1740,"Áo anh đã về trên dây phơi. Người thì chưa."],
+ [1900,"Con hỏi: sao bố đứng ở trong ảnh mà không đứng ở ngoài ảnh?"],
+ [1100,"Dưới hầm nước đen. Tôi gọi tên anh. Bốn giây sau có người gọi lại, bằng giọng tôi."],
+ [1830,"Bà Sáu dặn: nó chỉ bắt được người nó thấy. Tắt đèn mà đi."],
+ [1830,"Đêm nay có hai cái bóng, một cái nhỏ. Con tôi thì đang ngủ ngay cạnh tôi."],
+ [1980,"Tôi khoá cổng sắt. Từ bên trong, có người đứng lên viên gạch."],
+ [1830,"Gió tắt đèn. Lúc châm lại, con đứng gần tôi hơn. Nó không hề bước."],
+ [1940,"Tôi lập bàn thờ, đặt ba tấm ảnh. Sáng ra có tấm thứ tư: con tôi, lúc đã lớn."],
+ [2420,"Mai gửi con đi thật xa. Nếu có ngày nó quay về tìm ảnh, là cái bóng đã gọi nó."],
+ [2100,"Con à, năm đó con không rời B4 một mình. Ngọn đèn con đang cầm là mẹ giữ. Thổi đi, cho mẹ nghỉ."]
+];
+LV.forEach((l, i) => l.page = PAGES[i][0]);
+
+/* ================= DẦU ĐÈN & HƯỚNG DẪN ================= */
+// [số giây dầu khi vào màn, vị trí các bình dầu]
+const OIL = [[30,[]],[30,[900]],[30,[]],[32,[900]],[34,[1000]],[42,[1000]],[34,[900]],[34,[1000]],[38,[1050]],[34,[950]],[36,[950]],[30,[1500]],[42,[1000,1600]]];
+LV.forEach((l, i) => { l.oil = OIL[i][0]; l.jars = OIL[i][1]; });
+
+// Những cơ chế mới xuất hiện ở mỗi màn. {DEN} {LAY} {DI} được thay theo máy tính / điện thoại
+const NEW = [
+ [["🚶","Đi và mở cửa","Dùng {DI} để đi. Tới CẦU THANG thì bấm {LAY} để sang màn sau."],
+  ["🪔","Đèn có hạn","Thanh vàng góc trái là dầu còn lại, tính bằng giây. Chỉ tốn dầu khi đèn SÁNG. Bấm {DEN} để tắt, bật."],
+  ["⏳","Không bật tắt liên tục được","Tắt đèn rồi phải chờ 2 giây mới châm lại được, và mỗi lần châm tốn thêm 1 giây dầu."],
+  ["💀","Nỗi sợ","Ở trong tối, thanh đỏ tăng dần. Đầy thanh là chết. Bật đèn để thanh giảm."]],
+ [["👤","Bóng trễ","Bóng đen lặp lại đúng đường bạn đã đi 4 giây trước. Chạm vào nó là chết. Đứng yên lâu nó sẽ tới."],
+  ["🌑","Tắt đèn để đi xuyên","Đèn tắt thì bóng biến mất. Tắt đèn, đi qua chỗ nó, rồi bật lại."],
+  ["🔑","Chìa khoá","Đứng cạnh chìa và bấm {LAY}. Có chìa mới mở được cửa."],
+  ["🛢️","Bình dầu","Đi ngang qua bình dầu là tự nhặt, đèn được thêm gần nửa bình."]],
+ [["⬇️","Gạch lún và cổng sắt","Cổng chỉ mở khi có người đứng trên gạch. Đứng lên gạch 2 giây, chạy tới cổng, chờ bóng giẫm lên gạch rồi chui qua. Đèn phải sáng thì mới có bóng."]],
+ [["⏱️","Bóng nhanh hơn","Ở đây bóng chỉ trễ 3 giây."],["🧺","Gom đồ","Nhặt đủ số đồ ghi ở góc trái thì cửa mới mở."]],
+ [["🕴️","Kẻ Đợi Tắt Đèn","Nó CHỈ bước tới khi đèn tắt, và lùi lại khi đèn sáng. Đừng tắt đèn lâu."]],
+ [["🌊","Nước ngập","Bạn đi chậm hơn, nên tốn nhiều dầu hơn. Tính đường trước khi bật đèn."]],
+ [["👁️","Con mắt","Nghe tiếng gõ là mắt sắp mở. Khi mắt mở: đứng yên HOẶC tắt đèn. Cử động lúc đèn sáng là chết."]],
+ [["👥","Hai cái bóng","Một bóng trễ 3 giây, một bóng trễ 6 giây. Tắt đèn thì cả hai biến mất."]],
+ [["⛓️","Hai cổng liên tiếp","Mỗi cổng có viên gạch riêng, nối bằng đường đứt nét. Làm lần lượt."]],
+ [["💨","Gió lùa","Cứ 9 giây gió thổi tắt đèn một lần, chưa châm lại được ngay. Đèn chập chờn là báo trước."]],
+ [["⚠️","Mắt và Kẻ Đợi cùng lúc","Mắt mở thì tắt đèn, nhưng tắt là Kẻ Đợi tiến tới. Mắt nhắm phải bật lại ngay."]],
+ [["🏃","Cái Tối đuổi theo","Màn đen từ bên trái nuốt tất cả. Đừng chần chừ, nhất là ở cổng sắt."]],
+ [["🕯️","Màn cuối: tất cả cùng lúc","Hai cái bóng (trễ 4 và 7 giây) và con mắt. Nhớ mọi luật đã học."]]
+];
+const fill = s => s.replace(/\{DEN\}/g, touch ? "nút Đèn" : "phím Space").replace(/\{LAY\}/g, touch ? "nút Lấy" : "phím E").replace(/\{DI\}/g, touch ? "nút ◀ ▶" : "phím A/D hoặc ← →");
+const cards = list => "<div class='cards'>" + list.map(([i, t, d]) => "<div class='card'><b>" + i + " " + t + "</b><canvas width='640' height='220' data-demo=\"" + t + "\"></canvas><span>" + fill(d) + "</span></div>").join("") + "</div>";
+
+/* ---------- Hình động minh hoạ (khung 320x110) ---------- */
+let m;   // ngữ cảnh vẽ của thẻ đang xử lý
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const seg = (t, a, b, from, to) => from + (to - from) * clamp01((t - a) / (b - a));
+const box = (x, y, w, h, c) => { m.fillStyle = c; m.fillRect(x, y, w, h); };
+const dot = (x, y, r, c) => { m.fillStyle = c; m.beginPath(); m.arc(x, y, r, 0, 7); m.fill(); };
+const line = (c, w, ...p) => { m.strokeStyle = c; m.lineWidth = w; m.lineCap = "round"; m.beginPath(); m.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) m.lineTo(p[i], p[i + 1]); m.stroke(); };
+const note = (s, x, y, c, size) => { m.font = "bold " + (size || 12) + "px 'Times New Roman',serif"; m.textAlign = "center"; m.fillStyle = c || "#f0d9a8"; m.fillText(s, x, y); };
+
+function man(x, t, o = {}) {
+  const f = o.face || 1, sw = o.still ? 0 : Math.sin(t * 11) * 6, c = o.ghost ? "#000" : "#d0a98a", y = 92;
+  if (o.lamp) { const g2 = m.createRadialGradient(x + f * 11, y - 24, 2, x + f * 11, y - 24, 46); g2.addColorStop(0, "rgba(255,185,80,.55)"); g2.addColorStop(1, "rgba(255,150,40,0)"); m.fillStyle = g2; m.fillRect(x - 60, 0, 120, 110); }
+  line(o.ghost ? "#000" : "#40352c", 4, x - 1, y - 18, x - 1 + sw, y); line(o.ghost ? "#000" : "#40352c", 4, x + 1, y - 18, x + 1 - sw, y);
+  box(x - 6, y - 36, 12, 20, o.ghost ? "#000" : "#8a7360"); dot(x, y - 43, 6, c);
+  line(o.ghost ? "#000" : "#8a7360", 3, x, y - 32, x + f * 11, y - 24);
+  if (o.lamp) dot(x + f * 12, y - 23, 3, "#fff0b0");
+  if (o.ghost) { box(x - 4, y - 45, 2, 2, "#ff5a4a"); box(x + 2, y - 45, 2, 2, "#ff5a4a"); }
+}
+function press(x, label, on) {
+  dot(x, 16, 13, on ? "#c8553a" : "rgba(0,0,0,.6)"); m.strokeStyle = "#d8cfc0"; m.lineWidth = 1.5; m.beginPath(); m.arc(x, 16, 13, 0, 7); m.stroke();
+  note(label, x, 20, "#fff", 10);
+}
+const night = a => box(0, 0, 320, 110, "rgba(0,0,6," + (a === undefined ? .65 : a) + ")");
+const bar = (x, y, v, c, label) => { box(x, y, 90, 8, "#111"); box(x, y, 90 * clamp01(v), 8, c); note(label, x + 112, y + 8); };
+const lampKey = () => touch ? "Đèn" : "Space", useKey = () => touch ? "Lấy" : "E";
+function doorM(x, open) { box(x - 13, 40, 26, 52, open ? "#7a5a2c" : "#1c100a"); m.strokeStyle = "#8a5a34"; m.lineWidth = 2; m.strokeRect(x - 13, 40, 26, 52); dot(x + 7, 68, 2, "#e8c468"); }
+function jarM(x) { dot(x, 85, 7, "#c9902e"); box(x - 3, 73, 6, 6, "#e8c468"); }
+function gateM(x, up) { for (let k = -5; k <= 5; k += 5) line("#a8b0bc", 2.5, x + k, 14, x + k, 92 - up * 60); }
+const plateM = (x, down) => box(x - 18, down ? 91 : 88, 36, down ? 2 : 5, "#d09a44");
+function thing(x, lit) {
+  const c = lit ? "#050505" : "#a8bccb";
+  line(c, 3, x, 40, x, 66); line(c, 3, x - 8, 92, x, 66, x + 8, 92); line(c, 3, x - 13, 82, x, 48, x + 13, 82); dot(x, 36, 6, c);
+}
+function eyeM(x, y, open) {
+  m.fillStyle = "#e4d8c0"; m.beginPath(); m.moveTo(x - 26, y); m.quadraticCurveTo(x, y - 30 * open, x + 26, y); m.quadraticCurveTo(x, y + 30 * open, x - 26, y); m.fill();
+  if (open > .5) { dot(x, y, 7, "#8c1208"); box(x - 2, y - 6, 4, 12, "#000"); } else line("#000", 2, x - 24, y, x + 24, y);
+}
+
+const DEMOS = {
+  "Đi và mở cửa": [4, t => { const x = seg(t, 0, 2.4, 40, 250); doorM(262, t > 2.9); man(x, t, { lamp: 1, still: t > 2.4 }); press(30, "▶", t < 2.4); press(290, useKey(), t > 2.7 && t < 3.2); }],
+  "Đèn có hạn": [6, t => { const on = t < 3 || t > 4; man(160, t, { lamp: on, still: 1 }); if (!on) night(); const v = 1 - (Math.min(t, 3) + Math.max(0, t - 4)) / 5.5; bar(16, 12, v, "#e8b44a", "dầu " + Math.ceil(v * 30) + "s"); note(on ? "đèn sáng: tốn dầu" : "đèn tắt: không tốn", 160, 106, on ? "#ffd27a" : "#9fb4c4"); }],
+  "Không bật tắt liên tục được": [5, t => { const off = t > .8 && t < 3.4; man(160, t, { lamp: !off, still: 1 }); if (off) night(); press(290, lampKey(), (t > .7 && t < 1) || (t > 1.6 && t < 1.8) || (t > 3.3 && t < 3.6)); if (off && t < 2.8) note("chờ " + (2.8 - t).toFixed(1) + "s", 160, 24, "#ff8a6a", 16); else if (off) note("châm được rồi", 160, 24, "#9fe0a0", 14); if (t > 1.6 && t < 2.3) note("✖ chưa được", 248, 46, "#ff8a6a"); }],
+  "Nỗi sợ": [6, t => { const off = t < 3.5; man(160, t, { lamp: !off, still: 1 }); if (off) night(.7); const v = off ? t / 4 : 3.5 / 4 - (t - 3.5) / 2.5; bar(16, 12, v, "#c33", "sợ"); note(off ? "trong tối: sợ tăng" : "bật đèn: sợ giảm", 160, 106, off ? "#ff8a6a" : "#ffd27a"); }],
+  "Bóng trễ": [6, t => { const px = k => seg(k, 0, 2, 30, 175); man(px(t), t, { lamp: 1, still: t > 2 }); if (t > 2) man(px(t - 2), t, { ghost: 1, still: t > 4 }); note(t < 2 ? "bạn đi..." : t < 3.8 ? "bóng đi lại đúng đường đó" : "CHẠM LÀ CHẾT", 160, 16, t > 3.8 ? "#ff5a4a" : "#f0d9a8", 14); if (t > 4) box(0, 0, 320, 110, "rgba(150,0,0," + (.25 + .15 * Math.sin(t * 12)) + ")"); }],
+  "Tắt đèn để đi xuyên": [6, t => { const x = seg(t, .3, 4.6, 40, 280), gx = 160, off = x > 105 && x < 215; man(gx, t, { ghost: 1, still: 1 }); man(x, t, { lamp: !off, still: t > 4.6 }); if (off) night(.6); press(290, lampKey(), Math.abs(x - 105) < 9 || Math.abs(x - 215) < 9); note(off ? "tắt đèn → đi xuyên qua" : x > 215 ? "bật lại" : "bóng chắn đường", 140, 18); }],
+  "Chìa khoá": [5, t => { const x = t < 2 ? seg(t, 0, 1.6, 50, 200) : seg(t, 2.3, 4.2, 200, 62); doorM(36, t > 4.3); if (t < 1.9) { m.strokeStyle = "#ffd978"; m.lineWidth = 2; m.beginPath(); m.arc(214, 80, 4, 0, 7); m.stroke(); line("#ffd978", 2, 218, 80, 230, 80, 230, 85); } man(x, t, { lamp: 1, face: t < 2.2 ? 1 : -1, still: (t > 1.6 && t < 2.3) || t > 4.2 }); press(290, useKey(), (t > 1.7 && t < 2.1) || t > 4.3); }],
+  "Bình dầu": [4, t => { const x = seg(t, 0, 3, 40, 270); if (x < 160) jarM(160); man(x, t, { lamp: 1, still: t > 3 }); const got = x >= 160; bar(16, 12, got ? .75 : .3, "#e8b44a", "dầu"); if (got && t < 2.6) note("+ dầu", 160, 52 - (t - 1.5) * 14, "#9fe0a0", 14); }],
+  "Gạch lún và cổng sắt": [9, t => { const px = t < 1.5 ? seg(t, 0, 1.2, 30, 90) : t < 2.5 ? 90 : t < 6 ? seg(t, 2.5, 3.8, 90, 185) : seg(t, 6.2, 8, 185, 290);
+      const gh = t < 4 ? null : t < 5.2 ? seg(t, 4, 5.2, 30, 90) : 90, on = gh === 90 || Math.abs(px - 90) < 12, up = t > 5.2 ? clamp01((t - 5.2) * 3) : Math.abs(px - 90) < 12 ? clamp01((t - 1.2) * 3) : 0;
+      plateM(90, on); gateM(215, up); man(px, t, { lamp: 1, still: (t > 1.2 && t < 2.5) || (t > 3.8 && t < 6.2) }); if (gh !== null) man(gh, t, { ghost: 1, still: t > 5.2 });
+      note(t < 2.5 ? "1. đứng lên gạch" : t < 4 ? "2. chạy tới cổng" : t < 6.2 ? "3. bóng giẫm gạch → cổng mở" : "4. chui qua!", 160, 108, "#f0d9a8", 13); }],
+  "Bóng nhanh hơn": [5, t => { const px = k => seg(k, 0, 3, 30, 280); man(px(t), t, { lamp: 1, still: t > 3 }); if (t > 1) man(px(t - 1), t, { ghost: 1, still: t > 4 }); note("4 giây → 3 giây: bóng bám sát hơn", 160, 16); }],
+  "Gom đồ": [5, t => { const x = seg(t, 0, 3, 30, 215), got = [70, 130, 190].filter(i => x >= i).length; [70, 130, 190].forEach(i => { if (x < i) { box(i - 5, 70, 10, 13, "#efe4c8"); box(i - 8, 84, 16, 8, "#4a3422"); } }); doorM(290, got === 3); man(x, t, { lamp: 1, still: t > 3 }); note("đã nhặt " + got + "/3" + (got === 3 ? " → cửa mở" : ""), 160, 18, "#d8b060", 14); }],
+  "Kẻ Đợi Tắt Đèn": [6, t => { const off = t > 1.5 && t < 3.8, x = t < 1.5 ? 265 : off ? seg(t, 1.5, 3.8, 265, 160) : seg(t, 3.8, 6, 160, 250); man(80, t, { lamp: !off, still: 1 }); if (off) night(.65); thing(x, !off); note(off ? "đèn tắt: nó tiến tới" : t < 1.5 ? "đèn sáng: nó đứng xa" : "bật đèn: nó lùi lại", 160, 16, off ? "#ff8a6a" : "#f0d9a8", 13); }],
+  "Nước ngập": [5, t => { man(seg(t, 0, 4.6, 40, 250), t * .6, { lamp: 1 }); box(0, 80, 320, 30, "rgba(40,110,125,.65)"); for (let i = 0; i < 6; i++) line("#9fd0d8", 1, i * 60 - (t * 20 % 60), 80, i * 60 + 22 - (t * 20 % 60), 80); bar(16, 12, 1 - t / 5.2, "#e8b44a", "dầu"); note("đi chậm → tốn dầu hơn", 160, 106); }],
+  "Con mắt": [7, t => { const knock = t > 1.5 && t < 2.8, open = t >= 2.8 && t < 5, x = t < 2.6 ? seg(t, 0, 2.6, 40, 140) : t < 5 ? 140 : seg(t, 5, 7, 140, 250); man(x, t, { lamp: 1, still: t > 2.6 && t < 5 }); eyeM(252, 26, open ? 1 : .1); if (knock) note("CỐC... CỐC... CỐC", 120, 22, "#ffb060", 14); if (open) note("ĐỨNG YÊN (hoặc tắt đèn)", 130, 22, "#ff7a6a", 14); if (t >= 5) note("mắt nhắm: đi tiếp", 120, 22, "#9fe0a0"); }],
+  "Hai cái bóng": [8, t => { const px = k => seg(k, 0, 4, 25, 290); man(px(t), t, { lamp: 1, still: t > 4 }); [1.4, 2.8].forEach((d, i) => { if (t > d) { man(px(t - d), t, { ghost: 1, still: t > 4 + d }); note(i ? "6s" : "3s", px(t - d), 38, "#ff8a6a"); } }); note("hai bóng, hai độ trễ", 160, 16); }],
+  "Hai cổng liên tiếp": [6, t => { const a = clamp01(t - 1.2), b = clamp01(t - 3.6); plateM(40, t > 1.2 && t < 2.6); plateM(175, t > 3.6 && t < 5); line("#c09050", 1, 40, 100, 110, 100); line("#c09050", 1, 175, 100, 250, 100); gateM(110, a); gateM(250, b); note("1", 40, 74, "#ffd27a", 16); note("1", 110, 108); note("2", 175, 74, "#ffd27a", 16); note("2", 250, 108); man(seg(t, 0, 6, 20, 300), t, { lamp: 1 }); }],
+  "Gió lùa": [6, t => { const warn = t > 1.5 && t < 2.8, off = t >= 2.8 && t < 4.6; man(160, t, { lamp: !off && !(warn && Math.sin(t * 40) > 0), still: 1 }); if (off) night(); if (t > 2.3 && t < 4) for (let i = 0; i < 4; i++) { const x = (t - 2.3) * 260 - i * 40; line("#cfd8e8", 1.5, x, 35 + i * 14, x + 45, 33 + i * 14); } note(warn ? "đèn chập chờn..." : off ? "gió thổi tắt!" : t > 4.6 ? "châm lại" : "", 160, 18, off ? "#ff8a6a" : "#ffd27a", 14); }],
+  "Mắt và Kẻ Đợi cùng lúc": [7, t => { const open = t > 1.5 && t < 3.8, x = t < 1.5 ? 275 : open ? seg(t, 1.5, 3.8, 275, 175) : seg(t, 3.8, 6, 175, 265); man(70, t, { lamp: !open, still: 1 }); if (open) night(.6); thing(x, !open); eyeM(160, 24, open ? 1 : .1); note(open ? "mắt mở: TẮT đèn" : t < 1.5 ? "cẩn thận..." : "mắt nhắm: BẬT ngay", 160, 108, open ? "#ff8a6a" : "#9fe0a0", 13); }],
+  "Cái Tối đuổi theo": [5, t => { const x = seg(t, 0, 4.4, 70, 285), wall = seg(t, 0, 5, -10, 235); doorM(295, 1); man(x, t * 1.6, { lamp: 1, still: t > 4.4 }); m.fillStyle = "#000"; m.beginPath(); m.moveTo(0, 0); for (let y = 0; y <= 110; y += 11) m.lineTo(wall + Math.sin(y * .25 + t * 8) * 6, y); m.lineTo(0, 110); m.fill(); if (wall > 30) { box(wall - 24, 45, 3, 2, "#e33"); box(wall - 15, 45, 3, 2, "#e33"); } note("CHẠY!", 160, 20, "#ff5a4a", 17); }]
+};
+
+function drawDemos(now) {
+  $("box").querySelectorAll("canvas[data-demo]").forEach(c => {
+    const d = DEMOS[c.dataset.demo]; if (!d) return;
+    m = c.getContext("2d"); m.setTransform(2, 0, 0, 2, 0, 0);
+    box(0, 0, 320, 110, "#3c4038"); box(0, 92, 320, 18, "#241a13");
+    d[1]((now / 1000) % d[0]);
+  });
+}
+
+/* ================= LUẬT ================= */
+const RULES = () => "<div class='rules'><h3>LUẬT SỐNG SÓT</h3><ol>"
+  + "<li><b>Qua màn:</b> lấy đủ thứ ghi ở dòng MỤC TIÊU, rồi tới cửa và bấm " + (touch ? "Lấy" : "E") + ".</li>"
+  + "<li><b>Cái bóng</b> đi lại đường của bạn, trễ vài giây. <em>Chạm là chết.</em> Dấu chân đỏ là nơi nó sắp bước.</li>"
+  + "<li><b>Đèn tắt</b> thì bóng không chạm được bạn. Muốn châm lại phải chờ 2 giây, tốn 1 giây dầu.</li>"
+  + "<li><b>Ở tối lâu</b> thanh SỢ đầy. <em>Đầy là chết.</em></li>"
+  + "<li><b>Dầu</b> chỉ cháy khi đèn sáng. Hết dầu là không châm được.</li></ol></div>";
+
+// lý do chết -> luật bị phạm, cách tránh, hình minh hoạ
+const DEATHS = [
+  [/bóng đã/, "Chạm vào cái bóng", "Đừng đứng yên quá lâu và đừng quay lại đường cũ khi đèn còn sáng. Nhìn dấu chân đỏ, tắt đèn trước khi gặp nó.", "Tắt đèn để đi xuyên"],
+  [/Con mắt/, "Cử động khi mắt mở", "Nghe tiếng gõ thì đứng yên, hoặc tắt đèn.", "Con mắt"],
+  [/có ai đó/, "Để Kẻ Đợi tới gần", "Nó chỉ bước tới trong tối. Bật đèn để đẩy nó lùi.", "Kẻ Đợi Tắt Đèn"],
+  [/Cái Tối/, "Bị Cái Tối đuổi kịp", "Đi liên tục. Ở cổng sắt, đứng lên gạch thật ngắn.", "Cái Tối đuổi theo"],
+  [/cạn dầu/, "Hết dầu giữa bóng tối", "Tắt đèn khi không cần, và nhặt bình dầu trên đường.", "Đèn có hạn"],
+  [/./, "Thanh SỢ đã đầy", "Đừng ở trong tối quá lâu. Bật đèn để thanh đỏ giảm.", "Nỗi sợ"]
+];
+
+// việc cần làm ngay lúc này: [chữ, toạ độ đích]
+function goal() {
+  const r = S.r;
+  const gate = (r.plates || []).find(([, gx], i) => S.gates[i] < .6 && S.x < gx);
+  if (r.key && !S.hasKey) return ["Lấy chìa khoá", r.key];
+  const i = S.got.indexOf(false);
+  if (i >= 0) return ["Nhặt " + r.itemName + " (" + S.got.filter(Boolean).length + "/" + S.got.length + ")", r.items[i]];
+  if (gate) return ["Mở cổng: đứng lên gạch, chờ bóng giẫm thay", gate[0]];
+  return [S.room === LV.length - 1 ? "Chạy tới lối ra" : "Tới cầu thang", r.exit];
+}
+
+/* ================= LƯU ================= */
+let save = { unlocked: 1, calm: false, mute: false, pages: {}, stars: {} };
+try { Object.assign(save, JSON.parse(localStorage.getItem("bongtre") || "{}")); } catch (e) {}
+const persist = () => { try { localStorage.setItem("bongtre", JSON.stringify(save)); } catch (e) {} };
+
+/* ================= TRẠNG THÁI ================= */
+let S;
+const input = { l:false, r:false };
+
+function loadRoom(i, mode) {
+  const r = LV[i];
+  const delays = [Math.round(r.delay * FPS)].concat(r.shadows2 ? [r.shadows2 * FPS] : []);
+  S = { mode: mode || "play", room: i, r, t: 0, x: r.start, face: 1, lamp: true, fear: 0, walk: 0,
+        hist: [], delays, shadows: [], started: false, hasKey: false, gates: (r.plates || []).map(() => 0),
+        got: (r.items || []).map(() => false), paged: false, oil: r.oil, cd: 0, used: r.jars.map(() => false), creature: r.creature ? r.width + 120 : null,
+        rushX: r.rush ? r.start - 560 : null, eye: 0, gustOff: 0, warn: false,
+        scared: (r.scares || []).map(() => false), flash: null, flashT: 0, shake: 0, msg: r.hint, msgT: 7 * FPS, why: "" };
+}
+
+function say(m) { S.msg = m; S.msgT = 4 * FPS; }
+function die(why) { S.mode = "dead"; S.why = why; S.shake = 30; sfx.scream(); buzz(250); ui(); }
+function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+
+function toggleLamp() {
+  if (S.gustOff > 0) { say("Gió còn mạnh. Chưa châm lại được."); return; }
+  if (!S.lamp) {
+    if (S.oil <= 0) { say("Hết dầu. Tìm bình dầu!"); return; }
+    if (S.cd > 0) { sfx.click(); return; }        // bấc còn khói, chưa châm lại được
+    S.oil = Math.max(.1, S.oil - 1);               // mỗi lần châm tốn 1 giây dầu
+  } else S.cd = RELIGHT;
+  S.lamp = !S.lamp; sfx.click();
+}
+
+const near = x => Math.abs(S.x - x) < 55;
+const ready = () => (S.r.key && !S.hasKey && near(S.r.key)) || (S.r.items || []).some((x, i) => !S.got[i] && near(x)) || near(S.r.exit);
+
+function interact() {
+  const r = S.r;
+  if (r.key && !S.hasKey && near(r.key)) { S.hasKey = true; sfx.pick(); say("Đã lấy chìa khoá."); return; }
+  const i = (r.items || []).findIndex((x, i) => !S.got[i] && near(x));
+  if (i >= 0) {
+    S.got[i] = true; sfx.pick();
+    say("Đã nhặt " + r.itemName + " " + S.got.filter(Boolean).length + "/" + r.items.length);
+    return;
+  }
+  if (!near(r.exit)) return;
+  if (r.key && !S.hasKey) { sfx.knock(); say("Khoá rồi. Cần chìa."); return; }
+  if (S.got.includes(false)) { sfx.knock(); say("Còn thiếu " + r.itemName + "."); return; }
+  sfx.door();
+  save.unlocked = Math.max(save.unlocked, Math.min(LV.length, S.room + 2));
+  // sao: thoát được · đã có trang nhật ký · còn từ 60% dầu
+  S.stars = [true, !!save.pages[S.room], S.oil >= r.oil * .6];
+  save.stars[S.room] = Math.max(save.stars[S.room] || 0, S.stars.filter(Boolean).length); persist();
+  S.mode = S.room === LV.length - 1 ? (S.lamp ? "endLit" : "endDark") : "clear";
+  ui();
+}
+
+/* ================= MÔ PHỎNG 60Hz ================= */
+function step() {
+  if (S.mode !== "play") return;
+  const r = S.r;
+  S.t++;
+  if (S.msgT > 0) S.msgT--;
+  if (S.flashT > 0) S.flashT--;
+  if (S.cd > 0) S.cd--;
+
+  if (r.gust) {
+    const c = S.t % (r.gust * FPS);
+    S.warn = c > r.gust * FPS - 70;
+    if (c === 0) { S.lamp = false; S.gustOff = 90; sfx.wind(); say("Gió thổi tắt đèn!"); }
+    if (S.gustOff > 0 && --S.gustOff === 0) say("Châm lại đèn đi.");
+  }
+
+  const dir = (input.r ? 1 : 0) - (input.l ? 1 : 0);
+  let nx = Math.max(60, Math.min(r.width - 60, S.x + dir * SPEED * (r.slow || 1) / FPS));
+  (r.plates || []).forEach(([, gx], i) => {
+    if (S.gates[i] >= 0.6) return;
+    if (S.x <= gx - 22 && nx > gx - 22) nx = gx - 22;
+    if (S.x >= gx + 22 && nx < gx + 22) nx = gx + 22;
+  });
+  const moved = Math.abs(nx - S.x) > 0.5;
+  if (dir) { S.face = dir; S.started = true; }
+  if (moved) { S.walk += 0.18 * (r.slow || 1); if (S.t % 21 === 0) r.theme === "water" ? sfx.splash() : sfx.foot(); }
+  S.x = nx;
+
+  if (!S.paged && Math.abs(S.x - r.page) < 30 && S.lamp) {
+    S.paged = true; const fresh = !save.pages[S.room]; save.pages[S.room] = 1; if (fresh) persist();
+    sfx.pick(); S.msg = "📜 " + PAGES[S.room][1]; S.msgT = 9 * FPS;
+  }
+
+  // dầu đèn: chỉ cháy khi đèn sáng; bình dầu tự nhặt khi đi ngang
+  r.jars.forEach((x, i) => {
+    if (S.used[i] || Math.abs(S.x - x) > 30 || S.oil > r.oil * .85) return;
+    S.used[i] = true; S.oil = Math.min(r.oil, S.oil + r.oil * .45); sfx.pick(); say("Nhặt được bình dầu.");
+  });
+  if (S.lamp) {
+    const before = S.oil;
+    S.oil = Math.max(0, S.oil - 1 / FPS);
+    if (before > 8 && S.oil <= 8) { say("Dầu sắp cạn!"); sfx.whisper(); }
+    if (S.oil === 0) { S.lamp = false; sfx.wind(); say("Đèn cạn dầu!"); }
+  }
+
+  // Bóng = chính bạn vài giây trước; chỉ tồn tại khi lúc đó và bây giờ đèn đều sáng
+  if (S.started) S.hist.push({ x: S.x, face: S.face, lit: S.lamp, walk: S.walk });
+  const n = S.hist.length;
+  S.shadows = S.delays.map(d => n > d ? S.hist[n - 1 - d] : null).filter(p => p && p.lit && S.lamp);
+  if (n > Math.max(...S.delays) + 1) S.hist.shift();
+
+  (r.plates || []).forEach(([px], i) => {
+    const on = x => Math.abs(x - px) < 45;
+    const pressed = on(S.x) || S.shadows.some(s => on(s.x));
+    const was = S.gates[i];
+    S.gates[i] = Math.max(0, Math.min(1, was + (pressed ? 4 : -4) / FPS));
+    if (was === 0 && S.gates[i] > 0) sfx.door();
+  });
+
+  S.fear = Math.max(0, Math.min(100, S.fear + (S.lamp ? -22 : 13) / FPS));
+
+  if (r.watch) {
+    const c = S.t % 390;                         // 3,5s yên · 1s gõ cửa · 2s mở mắt
+    const was = S.eye;
+    S.eye = c < 210 ? 0 : c < 270 ? 1 : 2;
+    if (S.eye === 1 && was === 0) sfx.knock();
+    if (S.eye === 2 && was === 1) sfx.sting();
+    if (S.eye === 2 && c > 282 && S.lamp && moved) return die("Con mắt đã thấy bạn cử động.");
+  }
+
+  if (S.creature !== null) {
+    const toward = Math.sign(S.x - S.creature);
+    S.creature = Math.min(r.width + 120, S.creature + (S.lamp ? -toward * 90 : toward * 85) / FPS);
+    if (Math.abs(S.creature - S.x) < 30) return die("Trong bóng tối, có ai đó đã đứng sát bạn từ lâu.");
+  }
+  if (S.rushX !== null && S.started) {
+    S.rushX += r.rush / FPS;
+    if (S.rushX > S.x - 20) return die("Cái Tối đã nuốt bạn.");
+  }
+  if (S.shadows.some(s => Math.abs(s.x - S.x) < 26)) return die("Cái bóng đã bắt kịp bạn của hiện tại.");
+  if (S.fear >= 100) return die(S.oil <= 0 ? "Đèn cạn dầu. Bóng tối lấy nốt phần còn lại." : "Bạn ở trong tối quá lâu.");
+
+  (r.scares || []).forEach(([x, kind], i) => {
+    if (S.scared[i] || Math.abs(S.x - x) > 25) return;
+    S.scared[i] = true; S.flash = kind; S.flashT = kind === "face" ? 32 : kind === "eyes" || kind === "phone" ? 130 : 80;
+    if (kind === "phone") { sfx.phone(); say("Điện thoại bàn đang reo. Khu này cắt điện mười năm rồi."); }
+    else if (kind === "drop") { if (save.calm) sfx.crack(); else { sfx.screech(); S.shake = 12; buzz(80); } }
+    if (kind === "face") { if (save.calm) { S.flashT = 0; sfx.whisper(); } else { S.shake = 18; sfx.screech(); buzz(120); } }
+    else if (kind === "knock") sfx.knock(); else if (kind !== "phone" && kind !== "drop") sfx.whisper();
+    S.fear = Math.min(90, S.fear + 12);
+  });
+
+  const d = Math.min(999, ...S.shadows.map(s => Math.abs(s.x - S.x)), S.rushX !== null && S.started ? S.x - S.rushX : 999,
+                     S.creature !== null ? Math.abs(S.creature - S.x) : 999);
+  const danger = Math.max(S.fear / 100, 1 - Math.min(d, 400) / 400);
+  if (danger > 0.2 && S.t % Math.round(70 - 45 * danger) === 0) sfx.heart(danger);
+  if (tense && S.t % 6 === 0) tense.gain.setTargetAtTime(danger > .3 ? (danger - .3) * .07 : 0, ac.currentTime, .3);
+  if (S.t % 540 === 300) sfx.whisper();
+  if (d < 170 && S.t % 95 === 0) sfx.breath();                 // hơi thở ngay sau gáy
+  if ((S.t + S.room * 137) % 560 === 20 && S.lamp && S.t > 300) sfx.crack();
+  if (S.t % 1500 === 900) sfx.lullaby();
+}
+
+/* ================= ÂM THANH (tổng hợp) ================= */
+let ac = null, master = null, noiseBuf = null, rainGain = null, tense = null;
+function startAudio() {
+  try {
+    if (ac) { if (ac.state === "suspended") ac.resume(); return; }
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    master = ac.createGain(); master.gain.value = save.mute ? 0 : 1; master.connect(ac.destination);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    [41, 43.6, 87.5, 123.3].forEach((f, i) => {
+      const o = ac.createOscillator(), v = ac.createGain();
+      o.type = i < 2 ? "sine" : "triangle"; o.frequency.value = f; v.gain.value = [.08, .08, .018, .006][i];
+      o.connect(v).connect(master); o.start();
+    });
+    const src = ac.createBufferSource(), fl = ac.createBiquadFilter();
+    src.buffer = noiseBuf; src.loop = true; fl.type = "lowpass"; fl.frequency.value = 1400;
+    rainGain = ac.createGain(); rainGain.gain.value = 0;
+    src.connect(fl).connect(rainGain).connect(master); src.start();
+    // dàn dây căng dần khi nguy hiểm: hai nốt chỏi nhau, rung
+    tense = ac.createGain(); tense.gain.value = 0; tense.connect(master);
+    const lfo = ac.createOscillator(), depth = ac.createGain(); lfo.frequency.value = 7; depth.gain.value = 6; lfo.connect(depth); lfo.start();
+    [466, 494].forEach(f => { const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; depth.connect(o.frequency); o.connect(tense); o.start(); });
+  } catch (e) { ac = null; }
+}
+function tone(f, dur, type, vol, f2, at) {
+  if (!ac) return;
+  const o = ac.createOscillator(), v = ac.createGain(), t = ac.currentTime + (at || 0);
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+  v.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(v).connect(master); o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(dur, vol, freq, f2, q) {
+  if (!ac) return;
+  const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), v = ac.createGain(), t = ac.currentTime;
+  s.buffer = noiseBuf; fl.type = "bandpass"; fl.Q.value = q || 1;
+  fl.frequency.setValueAtTime(freq, t); fl.frequency.exponentialRampToValueAtTime(f2 || freq, t + dur);
+  v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(vol, t + dur * 0.3);
+  v.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(fl).connect(v).connect(master); s.start(t, Math.random()); s.stop(t + dur);
+}
+const sfx = {
+  foot: () => noise(0.09, 0.16, 180, 90, 2),
+  splash: () => noise(0.22, 0.14, 1400, 500, 1),
+  heart: k => { tone(55, 0.14, "sine", 0.3 * k + 0.1, 35); tone(48, 0.12, "sine", 0.22 * k + 0.02, 32, 0.16); },
+  click: () => tone(900, 0.04, "square", 0.05, 300),
+  pick: () => { tone(660, 0.6, "sine", 0.1); tone(699, 0.9, "sine", 0.08, 0, 0.08); },
+  knock: () => [0, .2, .4].forEach(t => tone(140, 0.09, "square", 0.16, 55, t)),
+  door: () => { tone(180, 0.9, "sawtooth", 0.05, 70); noise(0.8, 0.08, 900, 200, 8); },
+  phone: () => [0, .9].forEach(a => { for (let k = 0; k < 10; k++) tone(k % 2 ? 1180 : 940, 0.04, "square", 0.05, 0, a + k * .05); }),
+  breath: () => noise(0.7, 0.2, 500, 900, 2.5),
+  crack: () => [0, .07, .19].forEach(t => tone(2200 - t * 4000, 0.03, "square", 0.07, 300, t)),
+  wind: () => noise(1.6, 0.35, 300, 900, 1.5),
+  whisper: () => [0, 180, 420].forEach(ms => setTimeout(() => noise(0.25, 0.09, 2600 + Math.random() * 1500, 1800, 6), ms)),
+  lullaby: () => [659, 622, 659, 494, 587, 523, 440].forEach((f, i) => tone(f * (i === 5 ? .97 : 1), 1.1, "sine", 0.035, 0, i * 0.45)),
+  sting: () => { tone(1480, 0.7, "sawtooth", 0.05, 1400); tone(1568, 0.7, "sawtooth", 0.05, 1500); },
+  screech: () => { noise(0.45, 0.45, 3000, 800, 2); tone(1250, 0.45, "sawtooth", 0.16, 300); },
+  scream: () => { tone(900, 1.2, "sawtooth", 0.2, 90); tone(953, 1.2, "sawtooth", 0.18, 70); noise(0.9, 0.3, 2000, 200, 1); }
+};
+
+/* ================= VẼ ================= */
+const hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
+const PAL = {
+  hall:  ["#56604f", "#2f4034", "#2b201a", "#070a14"],
+  pipe:  ["#4d4a46", "#332b26", "#1f1d1c", "#060608"],
+  yard:  ["#6a6455", "#403a30", "#2a261f", "#0a0d18"],
+  altar: ["#5e3f36", "#3a1f1b", "#2a1712", "#0c0608"],
+  water: ["#3c5052", "#223438", "#0c1a20", "#040a0c"],
+  roof:  ["#3d4454", "#262b38", "#1b1c22", "#0b1024"]
+};
+
+function limb(x1, y1, x2, y2, bend) {
+  g.beginPath(); g.moveTo(x1, y1); g.quadraticCurveTo((x1 + x2) / 2 + bend, (y1 + y2) / 2, x2, y2); g.stroke();
+}
+// nhân vật: ghost=true là cái bóng (đen, tóc dài, rung)
+function figure(x, face, walk, ghost, flat) {
+  const sw = Math.sin(walk) * 13, bob = Math.abs(Math.cos(walk)) * 2;
+  const skin = flat || (ghost ? "#000" : "#c9a283"), cloth = flat || (ghost ? "#000" : "#6e5a4c"), hair = flat || (ghost ? "#000" : "#17100d");
+  g.save(); g.translate(x, GROUND); g.scale(face, 1); g.lineCap = "round";
+  if (ghost && S) { g.translate(Math.sin(S.t * 0.9) * 1.2 + (hash(S.t >> 2) > .93 ? 6 : 0), 0); g.scale(1, 1.14); }   // cao hơn bạn, giật cục
+  g.strokeStyle = flat || (ghost ? "#000" : "#2c2723"); g.lineWidth = 8;
+  limb(-3, -46, -3 + sw, -3 - Math.max(0, Math.cos(walk)) * 6, 4);
+  limb(3, -46, 3 - sw, -3 - Math.max(0, -Math.cos(walk)) * 6, 4);
+  g.translate(0, -bob);
+  g.fillStyle = cloth; g.beginPath();
+  g.moveTo(-12, -92); g.quadraticCurveTo(-20 - sw * .3, -60, -16 - sw * .4, -34);
+  g.lineTo(13, -38); g.quadraticCurveTo(14, -70, 10, -92); g.quadraticCurveTo(0, -98, -12, -92); g.fill();
+  g.fillStyle = skin; g.beginPath(); g.ellipse(2, -108, 10, 12, 0, 0, 7); g.fill();
+  g.fillStyle = hair; g.beginPath();
+  g.moveTo(11, -112); g.quadraticCurveTo(6, -126, -8, -118); g.quadraticCurveTo(-16, -108, -12, ghost ? -62 : -88);
+  g.quadraticCurveTo(-5, -96, -5, -108); g.quadraticCurveTo(2, -117, 11, -112); g.fill();
+  if (!ghost && !flat) { g.fillStyle = "#1a1210"; g.fillRect(6, -110, 2.5, 2.5); }
+  g.strokeStyle = cloth; g.lineWidth = 6; limb(2, -84, 23, -64, -2);
+  if (!ghost && !flat) { g.strokeStyle = "#8a6a30"; g.lineWidth = 1.5; g.strokeRect(19, -63, 10, 12); }
+  if (ghost && !flat) {
+    g.strokeStyle = "#000"; g.lineWidth = 4;        // hai tay dài lê đất, có vuốt
+    const reach = 34 + Math.sin(S.t * .09) * 8;
+    limb(-6, -84, reach, -26, 14); limb(-8, -80, -22, -8, -16);
+    g.lineWidth = 1.5; for (let i = -1; i <= 1; i++) { limb(reach, -26, reach + 12, -20 + i * 6, 3); limb(-22, -8, -16 + i * 6, 3, 2); }
+    g.strokeStyle = "rgba(0,0,0,.7)"; g.lineWidth = 2;
+    for (let i = 0; i < 5; i++) limb(-8 + i * 4, -40 - i * 9, -30 - Math.sin(S.t * .07 + i * 2) * 14, -20 - i * 16, Math.sin(S.t * .11 + i) * 14);
+  }
+  g.restore();
+}
+function cast(lx, ly, k, fn) { g.save(); g.translate(lx, ly); g.scale(k, k); g.translate(-lx, -ly); fn(); g.restore(); }
+
+function door(x, label, open) {
+  g.fillStyle = "#160c09"; g.fillRect(x - 44, GROUND - 168, 88, 168);
+  if (open) { g.fillStyle = "rgba(230,180,90,.16)"; g.fillRect(x - 36, GROUND - 160, 72, 160); }
+  g.strokeStyle = "#5a3822"; g.lineWidth = 6; g.strokeRect(x - 44, GROUND - 168, 88, 168);
+  g.lineWidth = 2; g.strokeRect(x - 30, GROUND - 154, 60, 62); g.strokeRect(x - 30, GROUND - 78, 60, 62);
+  g.fillStyle = open ? "#e8c468" : "#6b5a48"; g.beginPath(); g.arc(x + 30, GROUND - 82, 4, 0, 7); g.fill();
+  g.fillStyle = "#d0bd98"; g.font = "bold 14px 'Times New Roman',serif"; g.textAlign = "center"; g.fillText(label, x, GROUND - 178);
+}
+
+const WRITING = ["ĐỪNG QUAY LẠI", "NÓ Ở SAU LƯNG", "TẮT ĐÈN ĐI", "MẸ VẪN ĐỢI", "BỐN GIÂY", "AI ĐẤY?"];
+
+function props(r, cam, t) {
+  const th = r.theme, from = cam - 200, to = cam + VW + 200;
+  for (let i = 0, x = 340; x < r.width; x += 330, i++) {
+    if (x < from || x > to) continue;
+    if (th === "hall") {
+      g.fillStyle = "#1d1410"; g.fillRect(x - 36, GROUND - 150, 72, 150);
+      g.strokeStyle = "#4a3524"; g.lineWidth = 4; g.strokeRect(x - 36, GROUND - 150, 72, 150);
+      g.fillStyle = "#b9a27a"; g.font = "13px serif"; g.textAlign = "center"; g.fillText(String(201 + i), x, GROUND - 130);
+      if (i % 2) { g.fillStyle = "#000"; g.fillRect(x + 26, GROUND - 146, 9, 146); }
+    } else if (th === "pipe") {
+      g.strokeStyle = "#5b3f30"; g.lineWidth = 16;
+      g.beginPath(); g.moveTo(x, 40); g.lineTo(x, 200 + hash(i) * 80); g.lineTo(x + 120, 200 + hash(i) * 80); g.lineTo(x + 120, GROUND); g.stroke();
+      g.strokeStyle = "#7c3428"; g.lineWidth = 4; g.beginPath(); g.arc(x, 150, 17, 0, 7); g.moveTo(x - 17, 150); g.lineTo(x + 17, 150); g.stroke();
+      const dy = (t * 4 + i * 90) % 220; g.fillStyle = "#8ab"; g.fillRect(x + 119, 210 + dy, 2, 6);
+    } else if (th === "yard") {
+      g.strokeStyle = "#111"; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 165, 170); g.quadraticCurveTo(x, 210, x + 165, 170); g.stroke();
+      for (let k = -1; k <= 1; k += 2) {
+        const sx = x + k * 62, sway = Math.sin(t * .025 + i + k) * 9;
+        g.fillStyle = "rgba(200,198,188,.8)"; g.beginPath();
+        g.moveTo(sx - 26, 188); g.lineTo(sx + 26, 188); g.lineTo(sx + 16 + sway * .4, 215); g.lineTo(sx + 22 + sway, 300);
+        g.lineTo(sx - 22 + sway, 296); g.lineTo(sx - 16 + sway * .4, 215); g.closePath(); g.fill();
+        if ((i + k) % 5 === 0) { g.fillStyle = "rgba(90,10,10,.7)"; g.beginPath(); g.ellipse(sx + sway * .6, 250, 9, 15, 0, 0, 7); g.fill(); }
+      }
+    } else if (th === "altar") {
+      g.fillStyle = "#3b160f"; g.fillRect(x - 50, GROUND - 92, 100, 14); g.fillRect(x - 44, GROUND - 78, 8, 78); g.fillRect(x + 36, GROUND - 78, 8, 78);
+      g.strokeStyle = "#9a7a3a"; g.lineWidth = 3; g.strokeRect(x - 20, GROUND - 158, 40, 52);
+      g.fillStyle = "#bdb3a2"; g.beginPath(); g.ellipse(x, GROUND - 138, 9, 12, 0, 0, 7); g.fill(); g.fillRect(x - 13, GROUND - 126, 26, 18);
+      g.fillStyle = "#000"; g.fillRect(x - 5, GROUND - 141, 3, 3); g.fillRect(x + 2, GROUND - 141, 3, 3);
+      for (let k = -1; k <= 1; k++) {
+        g.strokeStyle = "#6a4a2a"; g.lineWidth = 2; g.beginPath(); g.moveTo(x + k * 7, GROUND - 92); g.lineTo(x + k * 9, GROUND - 120); g.stroke();
+      }
+    } else if (th === "water") {
+      g.fillStyle = "#14252a"; g.fillRect(x - 20, 60, 40, GROUND - 60);
+      g.strokeStyle = "rgba(20,50,30,.9)"; g.lineWidth = 3;
+      for (let k = 0; k < 4; k++) limb(x - 18 + k * 12, 60, x - 14 + k * 12 + Math.sin(t * .02 + k) * 5, 160 + hash(i + k) * 120, 6);
+    } else {
+      g.fillStyle = "#20232c"; g.fillRect(x - 40, GROUND - 100, 80, 100);
+      g.strokeStyle = "#111319"; g.lineWidth = 3; g.beginPath(); g.moveTo(x, GROUND - 100); g.lineTo(x, GROUND - 210); g.moveTo(x - 28, GROUND - 200); g.lineTo(x + 28, GROUND - 200); g.stroke();
+    }
+  }
+  // dấu tay máu kéo dài trên tường
+  if (th !== "roof") for (let i = 0, x = 830; x < r.width; x += 510, i++) {
+    if (x < from || x > to) continue;
+    const y = 290 + hash(i + S.room) * 50;
+    g.fillStyle = "rgba(95,6,4,.8)"; g.beginPath(); g.ellipse(x, y, 11, 13, 0, 0, 7); g.fill();
+    for (let k = -2; k <= 2; k++) { g.fillRect(x + k * 6 - 2, y - 27 + Math.abs(k) * 5, 4, 20); g.fillRect(x + k * 5, y + 6, 2, 14 + hash(k + i + 3) * 46); }
+  }
+  g.textAlign = "center";
+  for (let i = 0, x = 560; x < r.width; x += 640, i++) {
+    if (x < from || x > to) continue;
+    const k = (S.room + i) % WRITING.length;
+    g.fillStyle = "rgba(130,12,8,.85)"; g.font = "bold 24px 'Times New Roman',serif"; g.fillText(WRITING[k], x, 130);
+    for (let j = 0; j < 4; j++) g.fillRect(x - 55 + j * 34, 132, 2, 8 + hash(k + j) * 30);
+  }
+}
+
+function draw() {
+  const r = S.r, t = S.t, th = r.theme, pal = PAL[th];
+  const cam = r.width <= VW ? (r.width - VW) / 2 : Math.max(0, Math.min(r.width - VW, S.x - VW / 2 + S.face * 60));
+  const flick = S.warn ? 0.6 + 0.4 * Math.random() : 0.96 + 0.04 * Math.sin(t * 0.31) * Math.sin(t * 0.083) - (hash(t >> 3) > 0.97 ? 0.12 : 0);
+  const lx = S.x + S.face * 24, ly = GROUND - 58;
+  const bolt = (th === "roof" || th === "yard") && !save.calm ? (t % 620 < 8 || (t % 620 > 16 && t % 620 < 22)) : false;
+
+  g.setTransform(scale, 0, 0, scale, 0, 0);
+  g.fillStyle = "#000"; g.fillRect(0, 0, VW, cv.height / scale);
+  g.translate(S.shake > 0 ? (Math.random() - .5) * S.shake : 0, oy);
+  g.save(); g.beginPath(); g.rect(0, 0, VW, H); g.clip();
+
+  // lớp xa
+  g.fillStyle = bolt ? "#5d6b8c" : pal[3]; g.fillRect(0, 0, VW, H);
+  if (th === "roof" || th === "yard") {
+    g.fillStyle = "#b8bfcf"; g.beginPath(); g.arc(VW * .78, 70, 30, 0, 7); g.fill();
+    g.fillStyle = bolt ? "#5d6b8c" : pal[3]; g.beginPath(); g.arc(VW * .78 - 9, 63, 27, 0, 7); g.fill();
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = i * 90 - cam * 0.3, h = 170 + hash(i) * 190;
+    if (x < -90 || x > VW) continue;
+    g.fillStyle = "#0c0f1a"; g.fillRect(x, GROUND - h, 76, h);
+    for (let k = 0; k < 3; k++) if (hash(i * 7 + k) > 0.82) { g.fillStyle = "#4a3c1c"; g.fillRect(x + 12 + k * 20, GROUND - h + 24 + k * 30, 10, 14); }
+  }
+
+  g.save(); g.translate(-cam, 0);
+  g.fillStyle = pal[0];
+  if (th === "roof") {
+    g.fillRect(cam - 50, 320, VW + 100, GROUND - 320);
+    g.fillStyle = "#151720"; g.fillRect(cam - 50, 314, VW + 100, 10);
+  } else {
+    g.fillRect(cam - 50, 0, VW + 100, 140); g.fillRect(cam - 50, 270, VW + 100, GROUND - 270);
+    for (let x = Math.floor((cam - 300) / 300) * 300; x < cam + VW + 300; x += 300) {
+      g.fillRect(x, 140, 182, 132);
+      g.strokeStyle = "#1a1a16"; g.lineWidth = 7; g.strokeRect(x + 180, 140, 122, 132);
+      g.lineWidth = 3; g.beginPath(); g.moveTo(x + 221, 140); g.lineTo(x + 221, 272); g.moveTo(x + 262, 140); g.lineTo(x + 262, 272); g.stroke();
+      // bóng người lướt ngoài cửa sổ
+      const p = (t + hash(x) * 900) % 900;
+      if (p < 150 && hash(x + 3) > .5) {
+        g.fillStyle = "rgba(0,0,0,.85)"; const px = x + 195 + p * .6;
+        g.beginPath(); g.arc(px, 205, 14, 0, 7); g.fill(); g.fillRect(px - 17, 218, 34, 54); g.fillStyle = pal[0];
+      }
+    }
+    g.fillStyle = pal[1]; g.fillRect(cam - 50, 320, VW + 100, GROUND - 320);
+    for (let i = Math.floor((cam - 80) / 40); i < (cam + VW + 40) / 40; i++) {
+      g.fillStyle = "rgba(12,8,4," + hash(i + 7) * 0.4 + ")";
+      g.fillRect(i * 40 + hash(i) * 30, hash(i + 3) * 320, 3 + hash(i + 9) * 9, 20 + hash(i + 5) * 100);
+    }
+  }
+  g.fillStyle = pal[2]; g.fillRect(cam - 50, GROUND, VW + 100, H - GROUND);
+  g.strokeStyle = "rgba(0,0,0,.5)"; g.lineWidth = 2;
+  for (let x = Math.floor(cam / 70) * 70; x < cam + VW + 100; x += 70) { g.beginPath(); g.moveTo(x, GROUND); g.lineTo(x - 34, H); g.stroke(); }
+
+  props(r, cam, t);
+
+  if (S.lamp) {
+    g.save(); g.beginPath(); g.rect(cam, 0, VW, GROUND); g.clip();
+    for (let x = 500; x < r.width; x += 600) cast(lx, ly, 1.3, () => { g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(x, 40, 32, GROUND - 40); });
+    cast(lx, ly, 1.65, () => figure(S.x, S.face, S.walk, false, "rgba(0,0,0,.45)"));
+    g.restore();
+  }
+  if (th !== "roof") for (let x = 500; x < r.width; x += 600) {
+    g.fillStyle = pal[0]; g.fillRect(x, 40, 32, GROUND - 40); g.fillStyle = "rgba(255,255,255,.07)"; g.fillRect(x, 40, 5, GROUND - 40);
+  }
+
+  door(r.exit, S.room === LV.length - 1 ? "LỐI RA" : "CẦU THANG", (!r.key || S.hasKey) && !S.got.includes(false));
+  if (r.key && !S.hasKey) {
+    g.fillStyle = "#3a2a1c"; g.fillRect(r.key - 30, GROUND - 40, 60, 40);
+    g.strokeStyle = "#ffd978"; g.lineWidth = 3; g.beginPath(); g.arc(r.key - 8, GROUND - 49, 6, 0, 7);
+    g.moveTo(r.key - 2, GROUND - 49); g.lineTo(r.key + 16, GROUND - 49); g.lineTo(r.key + 16, GROUND - 42); g.stroke();
+  }
+  (r.items || []).forEach((x, i) => {
+    if (S.got[i]) return;
+    g.fillStyle = "#3a2a1c"; g.fillRect(x - 26, GROUND - 36, 52, 36);
+    g.fillStyle = "#e6dcc4"; g.fillRect(x - 11, GROUND - 66, 22, 28);
+    g.fillStyle = "#5a2a20"; g.fillRect(x - 7, GROUND - 62, 14, 18);
+  });
+  if (!S.paged) {
+    const fl = Math.sin(t * .06) * 3;
+    g.save(); g.translate(r.page, GROUND - 14 + fl); g.rotate(-.18);
+    g.fillStyle = "#e9dfc4"; g.fillRect(-11, -14, 22, 28); g.fillStyle = "#6a5a44";
+    for (let k = 0; k < 5; k++) g.fillRect(-7, -9 + k * 5, 14 - (k % 2) * 4, 1.5);
+    g.restore();
+  }
+  // mạng nhện, gạch vỡ
+  for (let i = 0, x = 120; x < r.width; x += 410, i++) {
+    if (x < cam - 120 || x > cam + VW + 120) continue;
+    g.strokeStyle = "rgba(200,200,200,.18)"; g.lineWidth = 1; g.beginPath();
+    for (let k = 0; k <= 4; k++) { g.moveTo(x, 0); g.lineTo(x + 90 * Math.cos(k * .39), 90 * Math.sin(k * .39)); }
+    for (let q = 24; q < 90; q += 18) { g.moveTo(x + q, 0); g.quadraticCurveTo(x + q * .5, q * .5, x, q); }
+    g.stroke();
+    g.fillStyle = "rgba(0,0,0,.55)";
+    for (let k = 0; k < 6; k++) g.fillRect(x + 60 + hash(i * 9 + k) * 90, GROUND - 3 - hash(k + i) * 5, 5 + hash(k) * 9, 4 + hash(i + k * 3) * 5);
+  }
+  r.jars.forEach((x, i) => {
+    if (S.used[i]) return;
+    g.fillStyle = "#b9822e"; g.beginPath(); g.ellipse(x, GROUND - 15, 13, 15, 0, 0, 7); g.fill();
+    g.fillStyle = "#e8c468"; g.fillRect(x - 5, GROUND - 36, 10, 8); g.fillRect(x - 7, GROUND - 40, 14, 4);
+    g.fillStyle = "#2a1a08"; g.font = "bold 11px serif"; g.textAlign = "center"; g.fillText("DẦU", x, GROUND - 11);
+  });
+  (r.plates || []).forEach(([px, gx], i) => {
+    g.fillStyle = "#a8803c"; g.fillRect(px - 45, GROUND - 7 + (S.gates[i] > 0 ? 5 : 0), 90, 7);
+    g.strokeStyle = "#868c96"; g.lineWidth = 5;
+    for (let k = -12; k <= 12; k += 8) { g.beginPath(); g.moveTo(gx + k, 30); g.lineTo(gx + k, GROUND - S.gates[i] * 190); g.stroke(); }
+    g.setLineDash([6, 8]); g.strokeStyle = "#7a5f36"; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(px, GROUND + 14); g.lineTo(gx, GROUND + 14); g.stroke(); g.setLineDash([]);
+  });
+
+  // bàn tay thò ra / bóng chạy vụt
+  if (S.flashT > 0 && S.flash === "runner") figure(S.x + 560 - (80 - S.flashT) * 16, -1, t * .6, true, "#000");
+  if (S.flashT > 0 && S.flash === "hand") {
+    const hx = S.x + 120 * S.face, rise = Math.sin((80 - S.flashT) / 80 * Math.PI) * 90;
+    g.strokeStyle = "#9aa89a"; g.lineCap = "round"; g.lineWidth = 9; limb(hx, H - 60, hx - 8, GROUND + 6 - rise, 10);
+    g.lineWidth = 4; for (let k = -2; k <= 2; k++) limb(hx - 8, GROUND + 6 - rise, hx - 8 + k * 9, GROUND - 20 - rise, k * 3);
+  }
+
+  // dấu chân đỏ: 1,5 giây đường đi sắp tới của cái bóng
+  if (S.lamp) S.delays.forEach(d => {
+    const n = S.hist.length;
+    for (let k = 12; k <= 90; k += 13) {
+      const p = S.hist[n - 1 - d + k];
+      if (!p || !p.lit) continue;
+      g.fillStyle = "rgba(190,10,0," + (.85 - k / 130) + ")";
+      g.beginPath(); g.ellipse(p.x + p.face * 3, GROUND + 6 + (k % 2) * 8, 8, 3.5, 0, 0, 7); g.fill();
+    }
+  });
+  figure(S.x, S.face, S.walk, false);
+  S.shadows.forEach(s => figure(s.x, s.face, s.walk, true));
+
+  if (th === "water") {
+    g.fillStyle = "rgba(20,60,68,.62)"; g.fillRect(cam, GROUND - 26, VW, H);
+    g.strokeStyle = "rgba(170,210,215,.35)"; g.lineWidth = 1.5;
+    for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(S.x, GROUND - 25, 14 + ((t * .7 + k * 18) % 72), 3 + k, 0, 0, 7); g.stroke(); }
+  }
+  g.restore();
+
+  // màn tối
+  dg.setTransform(.5, 0, 0, .5, 0, 0);
+  dg.globalCompositeOperation = "source-over"; dg.clearRect(0, 0, VW, H);
+  dg.fillStyle = bolt ? "rgba(1,2,8,.55)" : "rgba(1,2,6,0.95)"; dg.fillRect(0, 0, VW, H);
+  dg.globalCompositeOperation = "destination-out";
+  const rad = S.lamp ? 295 * flick * (S.oil < 8 ? .6 + .05 * S.oil - (Math.random() < .15 ? .15 : 0) : 1) : 75;
+  const gr = dg.createRadialGradient(lx - cam, ly, 10, lx - cam, ly, rad);
+  gr.addColorStop(0, "rgba(0,0,0," + (S.lamp ? 1 : .5) + ")"); gr.addColorStop(.55, "rgba(0,0,0," + (S.lamp ? .76 : .22) + ")"); gr.addColorStop(1, "rgba(0,0,0,0)");
+  dg.fillStyle = gr; dg.fillRect(0, 0, VW, H);
+  // nến và lửa nhang soi mờ các vật cần tìm
+  (r.items || []).filter((x, i) => !S.got[i]).concat(r.key && !S.hasKey ? [r.key] : [], r.jars.filter((x, i) => !S.used[i]), S.paged ? [] : [r.page], [r.exit]).forEach(x => {
+    const gl = dg.createRadialGradient(x - cam, GROUND - 60, 2, x - cam, GROUND - 60, 70);
+    gl.addColorStop(0, "rgba(0,0,0,.45)"); gl.addColorStop(1, "rgba(0,0,0,0)"); dg.fillStyle = gl; dg.fillRect(x - cam - 70, GROUND - 130, 140, 140);
+  });
+  g.drawImage(dark, 0, 0, VW, H);
+
+  if (S.lamp) {
+    g.globalCompositeOperation = "lighter";
+    const w = g.createRadialGradient(lx - cam, ly, 0, lx - cam, ly, 190 * flick);
+    w.addColorStop(0, "rgba(255,160,60,.3)"); w.addColorStop(1, "rgba(255,110,30,0)");
+    g.fillStyle = w; g.fillRect(0, 0, VW, H);
+    for (let i = 0; i < 24; i++) {   // bụi bay trong ánh đèn
+      const a = hash(i) * 7 + t * .004 * (hash(i + 2) - .5), d = 20 + hash(i + 5) * 170 + Math.sin(t * .02 + i) * 8;
+      g.fillStyle = "rgba(255,210,150," + (.35 * (1 - d / 200)) + ")"; g.fillRect(lx - cam + Math.cos(a) * d, ly + Math.sin(a) * d * .7, 2, 2);
+    }
+    g.globalCompositeOperation = "source-over";
+    g.fillStyle = "rgba(20,14,8,.85)";   // thiêu thân quanh đèn
+    for (let i = 0; i < 3; i++) {
+      const mx = lx - cam + Math.sin(t * (.07 + i * .02) + i * 2) * (16 + i * 7), my = ly + Math.cos(t * (.11 + i * .01) + i) * (11 + i * 4), wing = Math.abs(Math.sin(t * .8 + i)) * 4;
+      g.beginPath(); g.ellipse(mx - 2, my, wing, 2, -.5, 0, 7); g.ellipse(mx + 2, my, wing, 2, .5, 0, 7); g.fill();
+    }
+    g.fillStyle = "#ffe6a8"; g.beginPath(); g.ellipse(lx - cam, ly, 3.5, 6.5 * flick, 0, 0, 7); g.fill();
+  }
+
+  // kẻ đứng nhìn ở rìa ánh đèn, lại gần thì biến mất
+  {
+    const cyc = (t + S.room * 137) % 560, side = hash(Math.floor((t + S.room * 137) / 560) + S.room) > .5 ? 1 : -1;
+    if (cyc < 100 && S.lamp && t > 300) {
+      const x = VW / 2 + side * (VW / 2 - 70), a = Math.min(1, cyc / 30, (100 - cyc) / 10) * .5;
+      g.fillStyle = "rgba(2,2,3," + a + ")"; g.fillRect(x - 14, GROUND - 118, 28, 118);
+      g.fillStyle = "rgba(188,190,176," + a + ")"; g.beginPath(); g.ellipse(x + (cyc > 80 ? 5 : 0), GROUND - 132, 11, 17, cyc > 60 ? .45 : 0, 0, 7); g.fill();
+      g.fillStyle = "#000"; g.fillRect(x - 6, GROUND - 137, 4, 6); g.fillRect(x + 3, GROUND - 137, 4, 6); g.fillRect(x - 2, GROUND - 126, 5, 9);
+    }
+  }
+  if (S.flashT > 0 && S.flash === "eyes") {       // hàng chục con mắt mở ra trong tối
+    for (let i = 0; i < 34; i++) {
+      const x = hash(i + 11) * VW, y = 60 + hash(i + 31) * 320;
+      if (Math.abs(x - (S.x - cam)) < 130 || 130 - S.flashT < i * 1.6 || (S.t + i * 17) % 70 < 5) continue;
+      g.fillStyle = "rgba(225,215,180," + Math.min(.8, S.flashT / 30) + ")"; g.beginPath(); g.ellipse(x, y, 4, 2.5, 0, 0, 7); g.ellipse(x + 13, y, 4, 2.5, 0, 0, 7); g.fill();
+      g.fillStyle = "#000"; g.fillRect(x - 1, y - 2, 2, 4); g.fillRect(x + 12, y - 2, 2, 4);
+    }
+  }
+  if (S.flashT > 0 && S.flash === "drop") {       // cái đầu lộn ngược thò xuống từ trần
+    const x = S.x - cam + 120 * S.face, down = Math.min(1, (80 - S.flashT) / 7, S.flashT / 14), y = -90 + down * (save.calm ? 190 : 260);
+    g.strokeStyle = "#020203"; g.lineWidth = 3;
+    for (let k = -7; k <= 7; k++) limb(x + k * 4, y, x + k * 6 + Math.sin(t * .2 + k) * 5, y + 70 + hash(k + 20) * 50, k * 2);
+    g.fillStyle = "#020203"; g.fillRect(x - 24, 0, 48, y - 20);
+    g.fillStyle = "#b9bdae"; g.beginPath(); g.ellipse(x, y, 30, 42, 0, 0, 7); g.fill();
+    g.fillStyle = "#000"; g.beginPath(); g.ellipse(x - 11, y + 8, 7, 10, 0, 0, 7); g.ellipse(x + 11, y + 8, 7, 10, 0, 0, 7); g.ellipse(x, y - 20, 9, 14, 0, 0, 7); g.fill();
+  }
+  // mắt của bóng
+  S.shadows.forEach(s => {
+    const x = s.x - cam + s.face * 4, close = Math.abs(s.x - S.x) < 150;
+    g.fillStyle = "rgba(255,30,20,.35)"; g.beginPath(); g.arc(x - 3, GROUND - 110, 5, 0, 7); g.arc(x + 5, GROUND - 110, 5, 0, 7); g.fill();
+    g.fillStyle = "#fff0ee"; g.fillRect(x - 5, GROUND - 111, 3, 3); g.fillRect(x + 3, GROUND - 111, 3, 3);
+    if (close) { g.strokeStyle = "#e8d8d0"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - 6, GROUND - 103); for (let k = 0; k <= 6; k++) g.lineTo(x - 6 + k * 2, GROUND - 103 + (k % 2) * 3 + Math.sin(k) ); g.stroke(); }
+  });
+  if (S.creature !== null) {
+    const x = S.creature - cam, y = GROUND - 162, j = Math.sin(t * .7) * (S.lamp ? 0 : 3);
+    g.strokeStyle = S.lamp ? "rgba(0,0,0,.92)" : "rgba(160,180,195,.3)"; g.lineWidth = 5; g.lineCap = "round";
+    limb(x, y + 14, x + j, GROUND - 62, -8); limb(x + j, GROUND - 62, x - 16, GROUND, 9); limb(x + j, GROUND - 62, x + 16, GROUND, -9);
+    limb(x, y + 34, x - 30 - j, GROUND - 18, -14); limb(x, y + 34, x + 30 + j, GROUND - 18, 14);
+    g.fillStyle = S.lamp ? "#0d0d0d" : "#a8bccb"; g.beginPath(); g.ellipse(x + j, y, 10, 20, .2, 0, 7); g.fill();
+    g.fillStyle = "#000"; g.beginPath(); g.ellipse(x - 3 + j, y - 4, 2.5, 4, 0, 0, 7); g.ellipse(x + 5 + j, y - 4, 2.5, 4, 0, 0, 7); g.ellipse(x + 1 + j, y + 9, 3, 7, 0, 0, 7); g.fill();
+  }
+  if (S.rushX !== null) {
+    const x = S.rushX - cam;
+    if (x > -60) {
+      g.fillStyle = "#000"; g.beginPath(); g.moveTo(-50, 0);
+      for (let y = 0; y <= H; y += 30) g.lineTo(x + Math.sin(y * .09 + t * .13) * 22, y);
+      g.lineTo(-50, H); g.fill();
+      g.fillStyle = "#d33"; for (let k = 0; k < 5; k++) { const ex = x - 40 - hash(k) * 90, ey = 100 + k * 75 + Math.sin(t * .05 + k) * 10; g.fillRect(ex, ey, 4, 3); g.fillRect(ex + 13, ey, 4, 3); }
+    }
+  }
+  if (S.eye) {   // con mắt khổng lồ
+    const ex = VW / 2, ey = 105, o = S.eye === 2 ? 1 : .12 + Math.random() * .08;
+    g.fillStyle = S.eye === 2 ? "rgba(90,0,0,.20)" : "rgba(0,0,0,.2)"; g.fillRect(0, 0, VW, H);
+    g.fillStyle = "#d9cdb8"; g.beginPath(); g.moveTo(ex - 90, ey); g.quadraticCurveTo(ex, ey - 62 * o, ex + 90, ey); g.quadraticCurveTo(ex, ey + 62 * o, ex - 90, ey); g.fill();
+    if (S.eye === 2) {
+      const look = Math.max(-35, Math.min(35, (S.x - cam - ex) * .12));
+      g.fillStyle = "#8c1208"; g.beginPath(); g.arc(ex + look, ey, 25, 0, 7); g.fill();
+      g.fillStyle = "#000"; g.beginPath(); g.ellipse(ex + look, ey, 6, 20, 0, 0, 7); g.fill();
+    }
+  }
+
+  // tiền cảnh
+  g.fillStyle = "#010102"; g.strokeStyle = "#010102";
+  for (let i = 0; i < 20; i++) { const x = i * 260 - cam * 1.3; if (x > -20 && x < VW) g.fillRect(x, 486, 13, 60); }
+  g.fillRect(0, 498, VW, 8); g.lineWidth = 3;
+  for (let i = 0; i < 12; i++) { const x = i * 400 - cam * 1.3; if (x > -420 && x < VW) { g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x + 200, 84, x + 400, 0); g.stroke(); } }
+  if (th === "roof" || th === "yard") {
+    g.strokeStyle = "rgba(160,180,220,.28)"; g.lineWidth = 1; g.beginPath();
+    for (let i = 0; i < 90; i++) { const x = (hash(i) * (VW + 200) - t * 4) % (VW + 200), y = (hash(i + 1) * H + t * (11 + hash(i + 2) * 7)) % H; const px = x < 0 ? x + VW + 200 : x; g.moveTo(px, y); g.lineTo(px - 5, y + 16); }
+    g.stroke();
+  }
+
+  const v = g.createRadialGradient(VW / 2, H / 2, 220, VW / 2, H / 2, Math.max(VW, H) * .68);
+  const beat = S.fear > 40 ? Math.sin(t * .2) * .08 : 0;
+  v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(" + Math.round(S.fear) + ",0,0," + (.85 + beat) + ")");
+  g.fillStyle = v; g.fillRect(0, 0, VW, H);
+  // màn hình đập đỏ theo nhịp tim khi bóng kề bên
+  if (S.shadows.some(s => Math.abs(s.x - S.x) < 180)) {
+    g.fillStyle = "rgba(120,0,0," + (.08 + .1 * Math.max(0, Math.sin(t * .28))) + ")"; g.fillRect(0, 0, VW, H);
+  }
+  for (let i = 0; i < 160; i++) { g.fillStyle = "rgba(255,255,255," + Math.random() * .07 + ")"; g.fillRect(Math.random() * VW, Math.random() * H, 2, 2); }
+  if (!save.calm && S.fear > 60) for (let i = 0; i < 3; i++) {   // méo hình khi quá sợ
+    if (Math.random() > .5) continue;
+    const y = Math.random() * H; g.drawImage(cv, 0, (y + oy) * scale, cv.width, 8 * scale, (Math.random() - .5) * 40, y, VW, 8);
+  }
+  if (S.flashT > 0 && S.flash === "face") face(VW / 2, H / 2, 1 + (32 - S.flashT) * .025);
+  if (S.mode === "dead" && !save.calm) face(VW / 2, H / 2, 1.5);
+  if (S.mode === "play" && S.t < 110) {          // chuyển cảnh: hiện tên màn
+    const a = Math.min(1, (110 - S.t) / 55);
+    g.fillStyle = "rgba(0,0,0," + a * .85 + ")"; g.fillRect(0, 0, VW, H);
+    g.textAlign = "center"; g.fillStyle = "rgba(225,70,55," + a + ")";
+    g.font = "bold " + Math.min(46, VW / 15) + "px 'Times New Roman',serif";
+    g.fillText(S.r.name, VW / 2 + (hash(S.t >> 2) > .9 ? 5 : 0), H / 2);
+  }
+  g.restore();
+  if (S.shake > 0) S.shake *= .9, S.shake < .5 && (S.shake = 0);
+  hud();
+}
+
+function face(x, y, k) {
+  g.save(); g.translate(x + (Math.random() - .5) * 14, y + (Math.random() - .5) * 14); g.scale(k, k);
+  g.fillStyle = "#000"; g.beginPath(); g.ellipse(0, 0, 160, 210, 0, 0, 7); g.fill();
+  g.fillStyle = "#cfd2c4"; g.beginPath(); g.ellipse(0, 10, 105, 160, 0, 0, 7); g.fill();
+  g.fillStyle = "#000"; g.beginPath(); g.ellipse(-42, -36, 27, 38, .25, 0, 7); g.ellipse(42, -36, 27, 38, -.25, 0, 7); g.fill();
+  g.beginPath(); g.ellipse(0, 88, 34, 66, 0, 0, 7); g.fill();
+  g.fillStyle = "#b8b29a";                      // răng nhọn
+  for (let i = -3; i <= 3; i++) {
+    const half = 66 * Math.sqrt(1 - (i * 9 / 34) ** 2);
+    g.beginPath(); g.moveTo(i * 9 - 4, 88 - half); g.lineTo(i * 9 + 4, 88 - half); g.lineTo(i * 9, 88 - half + 18); g.fill();
+    g.beginPath(); g.moveTo(i * 9 - 4, 88 + half); g.lineTo(i * 9 + 4, 88 + half); g.lineTo(i * 9, 88 + half - 14); g.fill();
+  }
+  g.strokeStyle = "rgba(40,10,10,.7)"; g.lineWidth = 1.5;   // da nứt
+  for (let i = 0; i < 9; i++) { const a = i * .7; limb(Math.cos(a) * 100, 10 + Math.sin(a) * 150, Math.cos(a) * 55, 10 + Math.sin(a) * 80, hash(i) * 30 - 15); }
+  g.fillStyle = "#fff"; g.fillRect(-42, -34, 5, 5); g.fillRect(39, -34, 5, 5);
+  g.strokeStyle = "#1a0d0a"; g.lineWidth = 3;
+  for (let i = 0; i < 16; i++) limb(-110 + i * 14, -140, -120 + i * 16 + hash(i) * 30, -30 + hash(i + 4) * 170, hash(i + 8) * 40 - 20);
+  g.strokeStyle = "rgba(100,0,0,.8)"; limb(-42, 0, -48, 100, 6); limb(44, 0, 40, 70, -6);
+  g.restore();
+}
+
+function hud() {
+  if (S.mode !== "play" && S.mode !== "pause") return;
+  g.setTransform(scale, 0, 0, scale, 0, 0);
+  const narrow = VW < 800, k = Math.max(1, Math.min(1.45, .85 * cv.width / (innerWidth || VW) / scale)), top = oy > 80 ? Math.max(0, oy / k - 66) : 0;
+  g.scale(k, k);
+  const W = VW / k;
+  g.textAlign = "left"; g.font = "17px 'Times New Roman',serif"; g.fillStyle = "#cbbca2";
+  g.fillText((S.room + 1) + ". " + S.r.name, 16, top + 26);
+  g.fillStyle = "#222"; g.fillRect(16, top + 36, 140, 6); g.fillStyle = "#b33"; g.fillRect(16, top + 36, 1.4 * S.fear, 6);
+  const [what, tx] = goal();
+  const need = "MỤC TIÊU: " + what + "  " + (tx > S.x + 40 ? "▶" : tx < S.x - 40 ? "◀" : "▼");
+  const low = S.oil < 8 && S.t % 30 < 15;
+  g.fillStyle = "#222"; g.fillRect(16, top + 47, 140, 6); g.fillStyle = low ? "#ff5a3c" : "#e8b44a"; g.fillRect(16, top + 47, 140 * S.oil / S.r.oil, 6);
+  g.font = "13px 'Times New Roman',serif"; g.fillStyle = "#cbbca2";
+  g.fillText("sợ", 162, top + 43); g.fillText("dầu " + Math.ceil(S.oil) + "s" + (!S.lamp && S.cd > 0 ? " · chờ " + (S.cd / FPS).toFixed(1) + "s" : ""), 162, top + 54);
+  g.font = "bold 16px 'Times New Roman',serif"; g.fillStyle = "#e8c070"; g.fillText(need, 16, top + 76);
+  // cảnh báo bóng: đếm ngược trước khi nó sinh ra, khoảng cách khi nó ở gần
+  const wait = S.delays[0] - S.hist.length, near2 = S.shadows.length ? Math.min(...S.shadows.map(s => Math.abs(s.x - S.x))) : 999;
+  g.textAlign = "right"; g.font = "bold 16px 'Times New Roman',serif";
+  if (S.started && wait > 0 && S.room > 0) { g.fillStyle = "#ff9a7a"; g.fillText("Bóng thức dậy sau " + Math.ceil(wait / FPS) + "…", W - 16, top + 62); }
+  else if (near2 < 260) { g.fillStyle = S.t % 24 < 12 ? "#ff4a3a" : "#ffb0a0"; g.fillText(near2 < 110 ? "NÓ NGAY ĐÂY. TẮT ĐÈN!" : "Nó đang tới gần", W - 16, top + 62); }
+  else if (!S.lamp) { g.fillStyle = "#9fb4c4"; g.fillText("Đèn tắt: bóng vô hại, SỢ đang tăng", W - 16, top + 62); }
+  g.textAlign = "left";
+  if (!touch && !narrow) { g.textAlign = "right"; g.fillStyle = "#8d8474"; g.fillText("A/D đi · E tương tác · Space đèn · R lại · Esc dừng", W - 70, top + 26); }
+  if (S.msgT > 0) {
+    g.textAlign = "center"; g.font = "19px 'Times New Roman',serif";
+    const lines = [""];
+    S.msg.split(" ").forEach(w => { const s = (lines[lines.length - 1] + " " + w).trim(); if (g.measureText(s).width > W - 60 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = s; });
+    lines.forEach((l, i) => { g.fillStyle = "rgba(0,0,0,.65)"; const w = g.measureText(l).width; g.fillRect(W / 2 - w / 2 - 8, top + 86 + i * 24, w + 16, 24); g.fillStyle = "#eee2cc"; g.fillText(l, W / 2, top + 104 + i * 24); });
+  }
+}
+
+/* ================= MÀN HÌNH CHỮ ================= */
+let touch = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window || navigator.maxTouchPoints > 0;
+addEventListener("pointerdown", e => { if (e.pointerType === "touch" && !touch) { touch = true; ui(); } });
+let actions = [];
+function panel(html, acts) {
+  actions = acts;
+  $("box").innerHTML = html;
+  $("box").querySelectorAll("[data-a]").forEach(b => b.onclick = () => { startAudio(); actions[+b.dataset.a](); });
+  $("ov").style.display = "block"; $("ov").scrollTop = 0;
+}
+const btn = (i, label, dis) => '<button data-a="' + i + '"' + (dis ? " disabled" : "") + ">" + label + "</button>";
+
+function go(mode) { S.mode = mode; ui(); }
+function open(i) { loadRoom(i, "story"); ui(); }
+
+function ui() {
+  input.l = input.r = false;
+  const playing = S.mode === "play";
+  if (tense && !playing) tense.gain.setTargetAtTime(0, ac.currentTime, .1);
+  if (rainGain) rainGain.gain.value = playing && (S.r.theme === "roof" || S.r.theme === "yard") ? .12 : 0;
+  ["bl", "br", "be", "bf"].forEach(id => { $(id).style.display = playing && touch ? "flex" : "none"; $(id).classList.remove("on"); });
+  $("bp").style.display = playing ? "flex" : "none";
+  if (playing) { $("ov").style.display = "none"; return; }
+  if (S.mode === "menu") {
+    panel("<h1>BÓNG TRỄ</h1><p>Cái bóng của bạn không đi cùng bạn.<br>Nó đi sau bạn vài giây, và nó đang đói.</p>"
+      + '<div class="row">' + btn(0, save.unlocked > 1 ? "Chơi tiếp (màn " + save.unlocked + ")" : "Bắt đầu") + btn(1, "Chọn màn") + btn(4, "Cách chơi") + btn(5, "Nhật ký " + Object.keys(save.pages).length + "/" + LV.length) + "</div>"
+      + '<div class="row">' + btn(2, "Âm thanh: " + (save.mute ? "tắt" : "bật")) + btn(3, "Giảm giật mình: " + (save.calm ? "bật" : "tắt")) + "</div>"
+      + '<p class="dim">' + (touch ? "Nút ◀ ▶ để đi · Lấy để tương tác · Đèn để tắt/bật.<br>Nên đeo tai nghe và xoay ngang máy." : "A/D hoặc ← → đi · E tương tác · Space tắt/bật đèn · R chơi lại · Esc dừng.<br>Nên đeo tai nghe.") + "</p>",
+      [() => open(save.unlocked - 1), () => go("select"),
+       () => { save.mute = !save.mute; if (master) master.gain.value = save.mute ? 0 : 1; persist(); ui(); },
+       () => { save.calm = !save.calm; persist(); ui(); },
+       () => { S.back = "menu"; go("help"); }, () => go("diary")]);
+  } else if (S.mode === "diary") {
+    panel("<h2>Nhật ký của mẹ</h2>" + LV.map((l, i) => "<p" + (save.pages[i] ? "" : " class='dim'") + "><b>Trang " + (i + 1) + ".</b> "
+      + (save.pages[i] ? PAGES[i][1] : "… chưa tìm thấy (màn " + (i + 1) + ")") + "</p>").join("") + btn(0, "Quay lại"), [() => go("menu")]);
+  } else if (S.mode === "select") {
+    panel("<h2>Chọn màn</h2><div id='grid'>" + LV.map((l, i) => btn(i, i < save.unlocked ? (i + 1) + "<br><small>" + "★".repeat(save.stars[i] || 0) + "☆".repeat(3 - (save.stars[i] || 0)) + "</small>" : "🔒", i >= save.unlocked)).join("") + "</div>" + btn(LV.length, "Quay lại"),
+      LV.map((l, i) => () => open(i)).concat([() => go("menu")]));
+  } else if (S.mode === "story") {
+    panel('<p class="dim">Màn ' + (S.room + 1) + " / " + LV.length + "</p><h2>" + S.r.name + "</h2><p>" + S.r.story + "</p>"
+      + (S.room === 0 ? RULES() : "") + "<h3>MỚI Ở MÀN NÀY</h3>" + cards(NEW[S.room])
+      + '<p class="dim">Dầu đèn màn này: ' + S.r.oil + " giây" + (S.r.jars.length ? " · có " + S.r.jars.length + " bình dầu trên đường" : "") + "</p>"
+      + btn(0, "Đã hiểu, bước vào"), [() => go("play")]);
+  } else if (S.mode === "help") {
+    panel("<h2>Cách chơi</h2>" + RULES() + cards(NEW.slice(0, Math.max(save.unlocked, S.room + 1)).flat()) + btn(0, "Quay lại"), [() => go(S.back)]);
+  } else if (S.mode === "pause") {
+    panel("<h2>Tạm dừng</h2><p class='dim'>" + S.r.hint + "</p>" + btn(0, "Chơi tiếp") + btn(1, "Chơi lại màn") + btn(3, "Cách chơi") + btn(2, "Về menu"),
+      [() => go("play"), () => open(S.room), () => go("menu"), () => { S.back = "pause"; go("help"); }]);
+  } else if (S.mode === "dead") {
+    const run = S;
+    setTimeout(() => {
+      if (S !== run || S.mode !== "dead") return;
+      const [, rule, tip, demo] = DEATHS.find(d => d[0].test(S.why));
+      panel("<h2>BẠN ĐÃ CHẾT</h2><p><i>" + S.why + "</i></p>"
+        + "<div class='cards'><div class='card'><b>✖ " + rule + "</b><canvas width='640' height='220' data-demo=\"" + demo + "\"></canvas><span>" + tip + "</span></div></div>"
+        + '<div class="row">' + btn(0, "Thử lại") + btn(1, "Về menu") + "</div>",
+        [() => { loadRoom(S.room); ui(); }, () => go("menu")]);
+    }, 900);
+  } else if (S.mode === "clear") {
+    const [a, b, c] = S.stars, mark = ok => ok ? "★ " : "☆ ";
+    panel("<h2>Qua màn</h2><h1>" + S.stars.map(v => v ? "★" : "☆").join("") + "</h1>"
+      + "<p>" + mark(a) + "Sống sót<br>" + mark(b) + "Tìm được trang nhật ký<br>" + mark(c) + "Còn từ 60% dầu</p>"
+      + '<div class="row">' + btn(0, "Đi tiếp") + btn(1, "Chơi lại") + "</div>", [() => open(S.room + 1), () => open(S.room)]);
+  } else {
+    const lit = S.mode === "endLit", all = LV.every((l, i) => save.pages[i]);
+    const [title, body, more] = lit
+      ? ["KẾT: CÒN BỐN GIÂY", "Bạn bước ra khỏi B4, đèn vẫn sáng. Bốn giây sau, sau lưng bạn có tiếng cửa mở.", "Còn kết khác: thử tắt đèn ở cửa cuối."]
+      : all ? ["KẾT THẬT: MẸ NGỦ RỒI", "Bạn thổi đèn và nói: con về rồi. Trên tường, cái bóng cúi đầu rất lâu, rồi không lặp lại bạn nữa. Sáng hôm ấy khu B4 có điện.", "Bạn đã đọc hết nhật ký và thấy kết thật."]
+      : ["KẾT: KHÔNG AI THẤY", "Bạn thổi đèn rồi mới bước ra. Cái bóng ở lại, ngồi chờ một ngọn đèn khác.", "Có một kết thật: tìm đủ " + LV.length + " trang nhật ký rồi tắt đèn ở cửa cuối."];
+    panel("<h2>" + title + "</h2><p>" + body + '</p><p class="dim">' + more + "</p>" + btn(0, "Về menu"), [() => go("menu")]);
+  }
+}
+
+/* ================= ĐIỀU KHIỂN ================= */
+function pause() { if (S.mode === "play") go("pause"); }
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if ([" ", "arrowleft", "arrowright"].includes(k)) e.preventDefault();
+  startAudio();
+  if (k === "a" || k === "arrowleft") input.l = true;
+  if (k === "d" || k === "arrowright") input.r = true;
+  if (e.repeat) return;
+  if (S.mode === "play") {
+    if (k === " " || k === "f") toggleLamp();
+    else if (k === "e") interact();
+    else if (k === "r") loadRoom(S.room);
+    else if (k === "escape" || k === "p") pause();
+  } else if (k === "enter" || k === " ") {
+    e.preventDefault(); const b = $("box").querySelector("button:not(:disabled)"); if (b) b.click();
+  } else if (k === "r" && S.mode === "dead") { loadRoom(S.room); ui(); }
+  else if (k === "escape" && S.mode === "pause") go("play");
+});
+addEventListener("keyup", e => {
+  const k = e.key.toLowerCase();
+  if (k === "a" || k === "arrowleft") input.l = false;
+  if (k === "d" || k === "arrowright") input.r = false;
+});
+function hold(id, down, up) {
+  const el = $(id);
+  el.addEventListener("pointerdown", e => { e.preventDefault(); startAudio(); el.classList.add("on"); try { el.setPointerCapture(e.pointerId); } catch (x) {} down(); });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(n => el.addEventListener(n, () => { el.classList.remove("on"); if (up) up(); }));
+}
+hold("bl", () => input.l = true, () => input.l = false);
+hold("br", () => input.r = true, () => input.r = false);
+hold("be", () => { if (S.mode === "play") interact(); });
+hold("bf", () => { if (S.mode === "play") toggleLamp(); });
+$("bp").onclick = () => pause();
+addEventListener("pointerdown", startAudio);
+addEventListener("contextmenu", e => e.preventDefault());
+addEventListener("blur", () => { input.l = input.r = false; });
+document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+
+function resize() {
+  const w = innerWidth || 960, h = innerHeight || 540, dpr = Math.min(devicePixelRatio || 1, 1.5);
+  VW = Math.round(Math.max(520, Math.min(1200, H * w / h)));
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  scale = Math.min(cv.width / VW, cv.height / H);
+  VW = Math.round(cv.width / scale);
+  // màn hình dọc: đẩy khung hình lên trên để chừa chỗ cho nút bấm
+  const spare = cv.height / scale - H;
+  oy = spare > 0 ? spare * (h > w ? .34 : .5) : 0;
+  dark.width = Math.ceil(VW / 2); dark.height = H / 2;
+}
+addEventListener("resize", resize);
+
+let last = performance.now(), acc = 0;
+function loop(now) {
+  acc += Math.min(100, now - last); last = now;
+  while (acc >= 1000 / FPS) { step(); acc -= 1000 / FPS; }
+  draw();
+  if ($("ov").style.display === "block") drawDemos(now);
+  if (S.mode === "play") {
+    $("be").classList.toggle("ready", !!ready());
+    $("bf").style.opacity = !S.lamp && (S.cd > 0 || S.oil <= 0) ? .35 : 1;
+  }
+  requestAnimationFrame(loop);
+}
+resize(); loadRoom(0, "menu"); ui();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
